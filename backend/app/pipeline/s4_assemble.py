@@ -15,8 +15,10 @@ breakdown.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from pydantic import BaseModel
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.actions import redaction
@@ -44,7 +46,14 @@ from app.domain.graph import (
 )
 from app.domain.models import AiCallRecord, ClaimRecord, NameReplacement, RoleView, StanceFact
 from app.domain.result import Err, ErrorKind, Ok, Result
-from app.pipeline.context import AiContext, ai_failure, calls_in, record_calls, role_groups
+from app.pipeline.context import (
+    AiContext,
+    ai_failure,
+    calls_in,
+    format_failure,
+    record_calls,
+    role_groups,
+)
 from app.pipeline.s2_canonicalise import ClaimRef, claim_refs, claims_text
 from app.pipeline.s3_calibrate import StepRef, accountable_facts, step_refs
 from app.repositories import claims as claims_repo
@@ -76,6 +85,18 @@ FORMAT_FAILED = (
     "Claude's answer for 'Building the map' didn't match the expected format twice. Nothing was "
     "saved. Try again, or use Copy details to report it."
 )
+# DECISIONS 115: a large map is built in parts, so no single answer has to hold every step's
+# details (Eric's 119-page SOP at fine granularity: the one answer was cut off). A map with more
+# steps than this, or whose single answer fails, is built as one structure part (phases and
+# edges) and detail parts of at most STEPS_PER_PART steps; a detail part that fails is split in
+# half, down to one step, whose details are then left for Eric. If more than half of the steps
+# end up without details, the stage stops.
+SINGLE_CALL_MAX_STEPS = 12
+STEPS_PER_PART = 8
+TOO_MANY_MISSING = (
+    "Claude's answers for 'Building the map' couldn't be read for {missing} of {total} steps, "
+    "even in small parts. Nothing was saved. Try again, or use Copy details to report it."
+)
 
 
 @dataclass(slots=True)
@@ -87,6 +108,8 @@ class S4Tally:
     dropped_flags: int = 0
     scrubbed: int = 0
     contested_steps: list[str] = field(default_factory=list)
+    parts: int = 0  # answers asked for when the map was built in parts (DECISIONS 115)
+    steps_without_details: list[str] = field(default_factory=list)
 
 
 def render(
@@ -96,9 +119,17 @@ def render(
     steps: list[StepRef],
     refs: list[ClaimRef],
     linked: dict[str, list[str]],
+    only: set[str] | None = None,
 ) -> str:
+    """The data sent. With `only` (a detail part, DECISIONS 115): those steps, their claims and
+    the claims not yet tied to any step."""
     esc = prompts.escape
     by_claim = {c.claim_id: c for c in refs}
+    placed = {c for ids in linked.values() for c in ids}
+    if only is not None:
+        steps = [s for s in steps if s.ref in only]
+        mine = {c for s in steps for c in linked.get(s.element.id, [])}
+        refs = [c for c in refs if c.claim_id in mine or c.claim_id not in placed]
     lines = [
         f'<process trigger="{esc(trigger)}" end_point="{esc(end_point)}"/>',
         "<roles>",
@@ -119,7 +150,6 @@ def render(
         ]
         lines.append("</step>")
     lines += ["</steps>", "<claims>"]
-    placed = {c for ids in linked.values() for c in ids}
     for c in refs:
         step = "" if c.claim_id in placed else ' unassigned="true"'
         speaker = f' speaker="{esc(", ".join(c.speakers))}"' if c.speakers else ""
@@ -141,9 +171,19 @@ def blocks_for(
     refs: list[ClaimRef],
     linked: dict[str, list[str]],
     conventions: str = "",
+    part: list[str] | None = None,
 ) -> list[dict[str, object]]:
-    """The data sent; Eric's mapping conventions first when he changed them (C7a)."""
-    text = render(trigger, end_point, roles, steps, refs, linked)
+    """The data sent; Eric's mapping conventions first when he changed them (C7a). `part`
+    (DECISIONS 115): `[]` asks for the structure part, a list of step IDs for their details."""
+    only = set(part) if part else None
+    text = render(trigger, end_point, roles, steps, refs, linked, only)
+    if part is not None:
+        tag = (
+            f'<part name="details" steps="{" ".join(part)}"/>'
+            if part
+            else '<part name="structure"/>'
+        )
+        text = f"{tag}\n{text}"
     return [{"type": "text", "text": f"{conventions}\n{text}" if conventions else text}]
 
 
@@ -254,6 +294,55 @@ class _Gate:
         return None
 
 
+Ask = Callable[[list[str] | None, type[BaseModel]], Result[dict[str, object]]]
+
+
+def in_parts(step_ids: list[str], ask: Ask, tally: S4Tally) -> Result[ai_schemas.S4Output]:
+    """The map's answer built in parts (DECISIONS 115): the structure, then the steps' details
+    in parts of at most STEPS_PER_PART, a failing part split in half down to one step."""
+    tally.parts += 1
+    match ask([], ai_schemas.S4Structure):
+        case Err(kind=ErrorKind.AI_FORMAT) as err:
+            return format_failure(err, FORMAT_FAILED)
+        case Err() as err:
+            return ai_failure(err)
+        case Ok(value=data):
+            structure = ai_schemas.S4Structure.model_validate(data)
+    details: dict[str, ai_schemas.S4Step] = {}
+    work = [step_ids[i : i + STEPS_PER_PART] for i in range(0, len(step_ids), STEPS_PER_PART)]
+    while work:
+        part = work.pop(0)
+        tally.parts += 1
+        match ask(part, ai_schemas.S4Details):
+            case Ok(value=data):
+                for step in ai_schemas.S4Details.model_validate(data).steps:
+                    if step.step_ref in part:
+                        details.setdefault(step.step_ref, step)
+            case Err(kind=ErrorKind.AI_FORMAT) if len(part) > 1:
+                half = len(part) // 2
+                work[:0] = [part[:half], part[half:]]
+            case Err(kind=ErrorKind.AI_FORMAT):
+                pass  # this one step's details are left for Eric
+            case Err() as err:
+                return ai_failure(err)
+    # A step whose part failed, or that its part's answer left out.
+    tally.steps_without_details = [r for r in step_ids if r not in details]
+    missing = len(tally.steps_without_details)
+    if missing * 2 > len(step_ids):
+        return Err(
+            ErrorKind.AI_FORMAT,
+            TOO_MANY_MISSING.format(missing=missing, total=len(step_ids)),
+            {"steps_without_details": missing, "parts": tally.parts},
+        )
+    return Ok(
+        ai_schemas.S4Output(
+            phases=structure.phases,
+            steps=[details[r] for r in step_ids if r in details],
+            edges=structure.edges,
+        )
+    )
+
+
 def _start_and_end(
     session: Session, version_id: str, trigger: str, end_point: str
 ) -> list[ElementRecord]:
@@ -314,29 +403,42 @@ def assemble(
         case Ok(value=repair):
             pass
     conventions = prompts.render_conventions(engagement.conventions.model_dump())
-    call = ai_service.StageCall(
-        stage_id=STAGE_ID,
-        prompt_version=prompt.version,
-        system=prompt.text,
-        blocks=blocks_for(trigger, end_point, roles, steps, refs, linked, conventions),
-        output_model=ai_schemas.S4Output,
-        model=ctx.model,
-        repair_prompt=repair.text,
-        effort=ctx.effort,
-        structured_outputs=ctx.structured_outputs,
-    )
-    result = ai_service.call_claude(ctx.conn, call)
-    used: list[AiCallRecord] = result.value.calls if isinstance(result, Ok) else calls_in(result)
-    with session_scope(sessions) as session:
-        record_calls(session, job_id, used)
-    match result:
-        case Err(kind=ErrorKind.AI_FORMAT) as err:
-            return Err(ErrorKind.AI_FORMAT, FORMAT_FAILED, err.details)
-        case Err() as err:
-            return ai_failure(err)
-        case Ok(value=answer):
-            pass
-    output = ai_schemas.S4Output.model_validate(answer.data)
+
+    def ask(part: list[str] | None, model: type[BaseModel]) -> Result[dict[str, object]]:
+        call = ai_service.StageCall(
+            stage_id=STAGE_ID,
+            prompt_version=prompt.version,
+            system=prompt.text,
+            blocks=blocks_for(trigger, end_point, roles, steps, refs, linked, conventions, part),
+            output_model=model,
+            model=ctx.model,
+            repair_prompt=repair.text,
+            effort=ctx.effort,
+            structured_outputs=ctx.structured_outputs,
+        )
+        result = ai_service.call_claude(ctx.conn, call)
+        used: list[AiCallRecord] = (
+            result.value.calls if isinstance(result, Ok) else calls_in(result)
+        )
+        with session_scope(sessions) as session:
+            record_calls(session, job_id, used)
+        return Ok(result.value.data) if isinstance(result, Ok) else result
+
+    output: ai_schemas.S4Output | None = None
+    if len(steps) <= SINGLE_CALL_MAX_STEPS:
+        match ask(None, ai_schemas.S4Output):
+            case Ok(value=data):
+                output = ai_schemas.S4Output.model_validate(data)
+            case Err(kind=ErrorKind.AI_FORMAT):
+                pass  # built in parts instead (DECISIONS 115)
+            case Err() as err:
+                return ai_failure(err)
+    if output is None:
+        match in_parts([s.ref for s in steps], ask, tally):
+            case Err() as err:
+                return err
+            case Ok(value=built):
+                output = built
 
     by_step = {s.ref: s for s in steps}
     by_ref = {c.ref: c for c in refs}

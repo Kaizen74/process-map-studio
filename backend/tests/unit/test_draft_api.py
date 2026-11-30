@@ -461,3 +461,57 @@ def test_review_progress_counts_steps_not_start_and_end(client: TestClient) -> N
     readiness = client.get(f"/api/engagements/{built.engagement_id}/readiness").json()
     assert readiness["nav"]["review"] == "attention"
     assert readiness["nav_counts"]["review"] == 10
+
+
+def test_a_large_map_drafts_in_parts_with_the_same_result(
+    settings_config: AppConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """DECISIONS 115: building the map in parts changes nothing the screens show. Each part is
+    answered from the sample's own map answer (the mock's default for the stage)."""
+    import json
+    import shutil
+
+    from app.pipeline import s4_assemble
+
+    folder = tmp_path / "mocks"
+    shutil.copytree(make_ai_fixtures.MOCKS, folder)
+    (folder / s4_assemble.STAGE_ID / "default.json").write_text(
+        json.dumps(make_ai_fixtures.S4_ANSWER)
+    )
+    monkeypatch.setattr(s4_assemble, "SINGLE_CALL_MAX_STEPS", 4)
+    for client in make_client(dataclasses.replace(settings_config, mock_fixtures_dir=folder)):
+        built = fixture_engagement.build(with_key(client))
+        job = run_draft(client, built.engagement_id)
+        check_parts_draft(client, job)
+
+
+def check_parts_draft(client: TestClient, job: dict[str, Any]) -> None:
+    assert job["status"] == "done", job
+    assert job["message"] == (
+        "Draft v0.1 is ready: 10 steps drafted, 0 to check, 0 rejected claims, 10 open questions."
+    )
+    # As the one-answer draft above, plus the structure part and two detail parts (8 and 2).
+    assert job["usage"]["calls"] == 30 - 1 + 3
+    lint = client.get(f"/api/versions/{job['target_id']}/lint")
+    assert lint.status_code == 200 and lint.json()["failures"] == []
+
+
+@pytest.mark.parametrize(
+    ("said", "expected"),
+    [
+        ("Claude's answer was cut off before it was complete.", "was too long and was cut off"),
+        ("Claude declined this part of the sources.", "was declined"),
+        ("Claude's answer didn't match the expected format twice.", "didn't match the expected"),
+    ],
+)
+def test_every_stage_says_what_happened_to_its_answer(said: str, expected: str) -> None:
+    from app.pipeline import s2_canonicalise
+
+    result = context.format_failure(
+        Err(ErrorKind.AI_FORMAT, said, {"reason": "x"}), s2_canonicalise.FORMAT_FAILED
+    )
+    assert result.message.startswith(f"Claude's answer for 'Comparing sources' {expected}")
+    assert result.message.endswith(
+        "Nothing was saved. Try again, or use Copy details to report it."
+    )
+    assert result.details == {"reason": "x"}

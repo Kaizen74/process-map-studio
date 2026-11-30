@@ -347,6 +347,19 @@ class S4Output(BaseModel):
     edges: list[S4Edge]
 
 
+class S4Structure(BaseModel):
+    """A large map built in parts (DECISIONS 115), first part: every step's phases and edges."""
+
+    phases: list[S4Phase]
+    edges: list[S4Edge]
+
+
+class S4Details(BaseModel):
+    """A large map built in parts (DECISIONS 115): the details of the steps listed in `<part>`."""
+
+    steps: list[S4Step]
+
+
 # --- S5 Questions (PRD §3.7) --------------------------------------------------------------------
 
 

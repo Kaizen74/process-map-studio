@@ -27,7 +27,7 @@ from app.domain.enums import Provenance, ReviewStatus, SourceKind, SourceState
 from app.domain.graph import QuestionRecord
 from app.domain.models import AiCallRecord
 from app.domain.result import Err, ErrorKind, Ok, Result
-from app.pipeline.context import AiContext, ai_failure, calls_in, record_calls
+from app.pipeline.context import AiContext, ai_failure, calls_in, format_failure, record_calls
 from app.pipeline.s2_canonicalise import claims_text
 from app.pipeline.s3_calibrate import StepRef, step_refs
 from app.repositories import claims as claims_repo
@@ -218,7 +218,7 @@ def ask(
             record_calls(session, job_id, used)
         match result:
             case Err(kind=ErrorKind.AI_FORMAT) as err:
-                return Err(ErrorKind.AI_FORMAT, FORMAT_FAILED, err.details)
+                return format_failure(err, FORMAT_FAILED)
             case Err() as err:
                 return ai_failure(err)
             case Ok(value=answer):

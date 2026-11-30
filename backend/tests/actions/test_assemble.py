@@ -286,3 +286,177 @@ def test_a_format_failure_saves_nothing(settings_config: AppConfig, tmp_path: Pa
 def test_a_missing_version_is_not_found(sample: Verified) -> None:
     result = s4.assemble(sample.config, sample.sessions, context(sample.config), version_id="x")
     assert isinstance(result, Err) and result.kind is ErrorKind.NOT_FOUND
+
+
+# DECISIONS 115 (Eric's 119-page SOP at fine granularity, 2026-11-30): the one answer for the
+# whole map was cut off. A large map, or one whose single answer fails, is built in parts.
+
+
+def shape(g: Graph) -> dict[str, Any]:
+    """The map without its database IDs, to compare two builds of the same answer."""
+    label = {e.id: e.label for e in g.elements}
+    roles = {r.id: r.name for r in g.roles}
+    return {
+        "phases": [p.name for p in g.phases],
+        "steps": sorted(
+            (e.label, roles.get(e.lane_role_id or "", ""), e.decision.mechanism,
+             e.time.work_min, e.kpi, e.handoff.out,
+             sorted((roles.get(r.role_id, ""), r.letter) for r in e.raci),
+             len(e.constraints), e.ai_flag is not None)
+            for e in g.elements
+        ),
+        "edges": sorted((label[x.from_], label[x.to], x.kind, x.label) for x in g.edges),
+    }  # fmt: skip
+
+
+def built_once(settings_config: AppConfig, tmp_path: Path) -> dict[str, Any]:
+    config = crafted(settings_config, tmp_path / "once", make_ai_fixtures.S4_ANSWER)
+    for v in verified_with(config):
+        assert run(v).parts == 0
+        return shape(graph(v))
+    raise AssertionError("no sample")
+
+
+def test_a_large_map_is_built_in_parts_and_matches_one_answer(
+    settings_config: AppConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    once = built_once(settings_config, tmp_path)
+    monkeypatch.setattr(s4, "SINGLE_CALL_MAX_STEPS", 4)
+    monkeypatch.setattr(s4, "STEPS_PER_PART", 3)
+    config = crafted(settings_config, tmp_path / "parts", make_ai_fixtures.S4_ANSWER)
+    for v in verified_with(config):
+        tally = run(v)
+        assert tally.parts == 1 + 4  # the structure, then ten steps in parts of 3, 3, 3 and 1
+        assert tally.steps_without_details == []
+        assert shape(graph(v)) == once
+        report = versions_action.lint_version(v.sessions, v.version_id)
+        assert isinstance(report, Ok) and report.value.failures == []
+
+
+def test_a_single_answer_that_fails_is_built_again_in_parts(
+    settings_config: AppConfig, tmp_path: Path
+) -> None:
+    once = built_once(settings_config, tmp_path)
+    config = crafted(settings_config, tmp_path / "fallback", make_ai_fixtures.S4_ANSWER)
+    folder = config.mock_fixtures_dir
+    for v in verified_with(config):
+        digest = make_ai_fixtures.s4_hash(v.sessions, v.version_id)  # the one-answer request
+        (folder / s4.STAGE_ID / f"{digest}.json").write_text('{"phases": "cut"}')
+        (folder / "R_repair").mkdir(exist_ok=True)
+        (folder / "R_repair" / f"{digest}.json").write_text('{"still": "wrong"}')
+        tally = run(v)
+        assert tally.parts == 1 + 2  # ten steps in parts of 8 and 2
+        assert shape(graph(v)) == once
+
+
+def failing_details(monkeypatch: pytest.MonkeyPatch, fails: Any) -> None:
+    """Detail parts whose step IDs satisfy `fails` come back cut off."""
+    real = s4.ai_service.call_claude
+
+    def call(conn: Any, call: Any) -> Any:
+        text = str(call.blocks[0]["text"])
+        marker = '<part name="details" steps="'
+        if call.stage_id == s4.STAGE_ID and marker in text:
+            ids = text.split(marker, 1)[1].split('"', 1)[0].split()
+            if fails(ids):
+                return Err(ErrorKind.AI_FORMAT, s4.ai_service.CUT_OFF, {"calls": []})
+        return real(conn, call)
+
+    monkeypatch.setattr(s4.ai_service, "call_claude", call)
+
+
+def test_a_step_whose_details_fail_alone_is_kept_for_eric(
+    settings_config: AppConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(s4, "SINGLE_CALL_MAX_STEPS", 0)
+    failing_details(monkeypatch, lambda ids: "e3" in ids)
+    config = crafted(settings_config, tmp_path, make_ai_fixtures.S4_ANSWER)
+    for v in verified_with(config):
+        tally = run(v)
+        assert tally.steps_without_details == ["e3"]
+        g = graph(v)
+        lost = next(e for e in g.elements if e.id == step_ids(v)["e3"])
+        assert lost.raci == [] and lost.kpi == ""  # left for Eric; lint will say what's missing
+        assert sum(1 for e in g.elements if e.raci) == 9  # every other step has its details
+        assert g.edges  # the structure part still connects every step
+
+
+def step_ids(v: Verified) -> dict[str, str]:
+    from app.pipeline.s3_calibrate import step_refs
+
+    with session_scope(v.sessions) as session:
+        return {s.ref: s.element.id for s in step_refs(session, v.version_id)}
+
+
+def test_too_many_steps_without_details_stops_the_stage(
+    settings_config: AppConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(s4, "SINGLE_CALL_MAX_STEPS", 0)
+    failing_details(monkeypatch, lambda ids: True)
+    for v in verified_with(crafted(settings_config, tmp_path, make_ai_fixtures.S4_ANSWER)):
+        result = s4.assemble(v.config, v.sessions, context(v.config), version_id=v.version_id)
+        assert isinstance(result, Err) and result.message == (
+            "Claude's answers for 'Building the map' couldn't be read for 10 of 10 steps, even in "
+            "small parts. Nothing was saved. Try again, or use Copy details to report it."
+        )
+
+
+def test_a_cut_off_answer_is_reported_as_cut_off(
+    settings_config: AppConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """DECISIONS 115: 'didn't match the expected format twice' only when that is what happened."""
+    real = s4.ai_service.call_claude
+
+    def call(conn: Any, call: Any) -> Any:
+        if call.stage_id == s4.STAGE_ID:
+            return Err(ErrorKind.AI_FORMAT, s4.ai_service.CUT_OFF, {"calls": []})
+        return real(conn, call)
+
+    monkeypatch.setattr(s4.ai_service, "call_claude", call)
+    for v in verified_with(crafted(settings_config, tmp_path, make_ai_fixtures.S4_ANSWER)):
+        result = s4.assemble(v.config, v.sessions, context(v.config), version_id=v.version_id)
+        assert isinstance(result, Err) and result.message == (
+            "Claude's answer for 'Building the map' was too long and was cut off. Nothing was "
+            "saved. Try again, or use Copy details to report it."
+        )
+        assert graph(v).edges == [] and graph(v).phases == []
+
+
+def test_a_detail_part_sends_only_its_steps_and_their_claims(sample: Verified) -> None:
+    from app.pipeline.s2_canonicalise import claim_refs
+    from app.pipeline.s3_calibrate import step_refs
+    from app.repositories import elements as map_repo
+    from app.repositories import engagements as engagements_repo
+    from app.repositories import versions as versions_repo
+
+    with session_scope(sample.sessions) as session:
+        version = versions_repo.get(session, sample.version_id)
+        assert version is not None
+        steps = step_refs(session, sample.version_id)
+        refs = claim_refs(session, sample.version_id)
+        linked = map_repo.element_claims(session, sample.version_id)
+        roles = engagements_repo.list_roles(session, version.engagement_id)
+    whole = s4.blocks_for("T", "E", roles, steps, refs, linked)[0]["text"]
+    assert "<part" not in str(whole)  # the one-answer request is unchanged
+    structure = str(s4.blocks_for("T", "E", roles, steps, refs, linked, part=[])[0]["text"])
+    assert structure == '<part name="structure"/>\n' + str(whole)
+    first = steps[0]
+    detail = str(s4.blocks_for("T", "E", roles, steps, refs, linked, part=[first.ref])[0]["text"])
+    assert detail.startswith(f'<part name="details" steps="{first.ref}"/>')
+    assert detail.count("<step id=") == 1
+    mine = set(linked.get(first.element.id, []))
+    sent = [c for c in refs if f'<claim id="{c.ref}"' in detail]
+    placed = {c for ids in linked.values() for c in ids}
+    assert {c.claim_id for c in sent} == mine | {
+        c.claim_id for c in refs if c.claim_id not in placed
+    }
+
+
+def test_a_step_a_part_leaves_out_is_counted_as_without_details(
+    settings_config: AppConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(s4, "SINGLE_CALL_MAX_STEPS", 0)
+    answer = copy.deepcopy(make_ai_fixtures.S4_ANSWER)
+    answer["steps"] = [s for s in answer["steps"] if s["step_ref"] != "e3"]
+    for v in verified_with(crafted(settings_config, tmp_path, answer)):
+        assert run(v).steps_without_details == ["e3"]

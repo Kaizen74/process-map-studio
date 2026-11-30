@@ -139,7 +139,7 @@ VERSIONS = {
     # C7a: the mapping conventions; DECISIONS 81: one flow or every flow; DECISIONS 114: no lane
     # when no claim names the role
     "S2_canonicalise": "5",
-    "S4_assemble": "3",  # C7a: the mapping conventions
+    "S4_assemble": "4",  # C7a: the mapping conventions; DECISIONS 115: built in parts
     "GA_internal": "2",  # C4b: reality gaps, accounts and work types
     "S3c_worktype": "2",  # C7b: emerging themes
     "GA_verify": "2",  # C4b: the stated reason

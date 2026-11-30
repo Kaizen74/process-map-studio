@@ -284,6 +284,7 @@ A typical engagement, start to finish (each step has its own section above):
 9. After the SME session, **Reopen as new draft** on **Published**, make the changes and publish the next version.
 
 ## What changed recently
+- 2026-11-30: **Large maps are built in parts.** A map with more than 12 steps (for example a long SOP at fine detail) is no longer built from one very long answer, which could be cut off: Claude first sets out the order of the steps, then fills in their details a few steps at a time. If one step's details still can't be read, the step stays on the map without them (RACI, times) for you to fill in on Review. When drafting stops, the message now says what happened, for example "was too long and was cut off".
 - 2026-11-27: **Reading your SOPs more accurately** (after your Section 04 Acceptance test):
   - **Long PDF manuals** are read without the repeated page header and footer, the contents list or stray bullet marks; broken sentences are joined; each part sent to Claude follows the manual's own sections. Upload a manual again to have it read this way.
   - **Steps no longer lost over a role:** a step whose flowchart box doesn't say who does it is kept outside the lanes for you to place, instead of being rejected.
