@@ -34,7 +34,13 @@ GOOD = {"steps": [{"label": "Draft load plan", "minutes": 20}], "note": ""}
 
 
 def sse(
-    text: str, *, stop: str = "end_turn", input_tokens: int = 120, output_tokens: int = 42
+    text: str,
+    *,
+    stop: str = "end_turn",
+    input_tokens: int = 120,
+    output_tokens: int = 42,
+    cache_read: int | None = None,
+    cache_write: int | None = None,
 ) -> str:
     """The server-sent events of one streamed Messages API answer."""
     events = [
@@ -50,7 +56,16 @@ def sse(
                     "content": [],
                     "stop_reason": None,
                     "stop_sequence": None,
-                    "usage": {"input_tokens": input_tokens, "output_tokens": 1},
+                    "usage": {
+                        "input_tokens": input_tokens,
+                        "output_tokens": 1,
+                        **({} if cache_read is None else {"cache_read_input_tokens": cache_read}),
+                        **(
+                            {}
+                            if cache_write is None
+                            else {"cache_creation_input_tokens": cache_write}
+                        ),
+                    },
                 },
             },
         ),
@@ -142,6 +157,10 @@ def stage(**changes: object) -> StageCall:
     return StageCall(**{**base, **changes})  # type: ignore[arg-type]
 
 
+def cached(text: str) -> dict[str, object]:
+    return {"type": "text", "text": text, "cache_control": {"type": "ephemeral"}}
+
+
 def test_a_valid_answer_is_validated_and_its_usage_reported() -> None:
     fake = FakeAnthropic(stream(json.dumps(GOOD)))
     result = ai_service.call_claude(connect(fake), stage())
@@ -157,7 +176,8 @@ def test_a_valid_answer_is_validated_and_its_usage_reported() -> None:
     assert call.input_hash == ai_service.input_hash("S1_extract_document", BLOCKS)
     body = fake.body(0)
     assert body["model"] == "claude-opus-5-5" and body["stream"] is True
-    assert body["system"] == "Use only the supplied segments."
+    # R2a (DECISIONS 123): the instructions go as one block marked for prompt caching.
+    assert body["system"] == [cached("Use only the supplied segments.")]
     assert body["messages"] == [{"role": "user", "content": BLOCKS}]
     config = body["output_config"]
     assert isinstance(config, dict) and config["effort"] == "high"
@@ -174,7 +194,7 @@ def test_a_malformed_answer_gets_one_repair_call() -> None:
     assert [c.status for c in result.value.calls] == ["invalid", "repaired"]
     assert [c.stage_id for c in result.value.calls] == ["S1_extract_document", "R_repair"]
     repair = fake.body(1)
-    assert repair["system"] == "Fix the JSON so it matches the schema."
+    assert repair["system"] == [cached("Fix the JSON so it matches the schema.")]
     text = repair["messages"][0]["content"][0]["text"]  # type: ignore[index]
     assert "<validation_error>" in text and '{"steps": [{"label": 5}]' in text
 
@@ -405,3 +425,19 @@ def test_the_sdk_never_logs_the_key_even_at_debug_level(caplog: pytest.LogCaptur
     ai_service.call_claude(connect(FakeAnthropic(stream(json.dumps(GOOD)))), stage())
     logged = "\n".join(record.getMessage() for record in caplog.records)
     assert caplog.records and KEY not in logged and KEY[-20:] not in logged
+
+
+def test_cached_instructions_are_recorded_apart_from_the_rest() -> None:
+    """R2a (DECISIONS 123): the tokens read from and written to the prompt cache are recorded;
+    input_tokens counts only the rest, as the API reports it."""
+    fake = FakeAnthropic(stream(json.dumps(GOOD), input_tokens=300, cache_read=4100, cache_write=0))
+    result = ai_service.call_claude(connect(fake), stage())
+    assert isinstance(result, Ok)
+    (call,) = result.value.calls
+    assert (call.input_tokens, call.cache_read_tokens, call.cache_write_tokens) == (300, 4100, 0)
+    plain = ai_service.call_claude(connect(FakeAnthropic(stream(json.dumps(GOOD)))), stage())
+    assert isinstance(plain, Ok)
+    assert (plain.value.calls[0].cache_read_tokens, plain.value.calls[0].cache_write_tokens) == (
+        0,
+        0,
+    )

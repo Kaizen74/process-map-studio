@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.actions.settings import effective_settings
+from app.actions.settings import effective_settings, reading_model
 from app.config import APP_VERSION, AppConfig
 from app.db import session_scope
 from app.domain.models import RefreshCheck, RunRecord
@@ -57,6 +57,7 @@ def made_with(ctx: AiContext) -> RunRecord:
         verifier=ctx.verifier_enabled,
         instructions=prompts.instruction_versions(),
         app_version=APP_VERSION,
+        reading_model=ctx.reading_model or ctx.model,
     )
 
 
@@ -74,6 +75,7 @@ def planned(config: AppConfig) -> Result[RunRecord]:
             verifier=_flag(values["VERIFIER_ENABLED"]),
             instructions=prompts.instruction_versions(),
             app_version=APP_VERSION,
+            reading_model=reading_model(values),
         )
     )
 
@@ -87,6 +89,11 @@ def differences(before: RunRecord | None, now: RunRecord) -> list[str]:
         changes.append(
             f"The model changed: this draft was made with {before.model}; "
             f"a refresh now uses {now.model}."
+        )
+    if before.reading_model and now.reading_model and before.reading_model != now.reading_model:
+        changes.append(
+            f"The reading model changed: this draft was read with {before.reading_model}; "
+            f"a refresh now reads with {now.reading_model}."
         )
     if before.effort and now.effort and before.effort != now.effort:
         changes.append(f"The effort setting changed from {before.effort} to {now.effort}.")

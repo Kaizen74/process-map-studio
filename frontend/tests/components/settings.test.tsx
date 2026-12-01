@@ -196,7 +196,7 @@ describe("Settings: model", () => {
     const { calls } = backend();
     await openSettings();
     const card = screen.getByRole("region", { name: "Model" });
-    const model = await within(card).findByLabelText("Model");
+    const model = await within(card).findByLabelText("Drafting model");
     const effort = within(card).getByLabelText("Effort");
     expect(within(effort).getAllByRole("option")).toHaveLength(5);
     fireEvent.change(model, { target: { value: "claude-lite-1" } });
@@ -210,7 +210,21 @@ describe("Settings: model", () => {
       model: "claude-lite-1",
       effort: "medium",
       verifier_enabled: false,
+      reading_model: "", // R2a: no reading model set in this test's settings: the drafting model
     });
+  });
+
+  it("chooses a reading model, or reads with the drafting model (R2a)", async () => {
+    const { calls } = backend();
+    await openSettings();
+    const card = screen.getByRole("region", { name: "Model" });
+    const reading = await within(card).findByLabelText("Reading model");
+    expect(reading).toHaveValue("");
+    expect(within(reading).getByRole("option", { name: "Same as the drafting model" })).toBeInTheDocument();
+    fireEvent.change(reading, { target: { value: "claude-lite-1" } });
+    fireEvent.click(within(card).getByRole("button", { name: "Save model settings" }));
+    expect(await screen.findByText("Model settings saved.")).toBeInTheDocument();
+    expect(calls.find((c) => c.key === "PUT /api/settings/model")?.body).toMatchObject({ reading_model: "claude-lite-1" });
   });
 
   it("explains when the list isn't from Anthropic yet", async () => {
@@ -285,6 +299,20 @@ describe("Settings: AI usage", () => {
     expect(rows[2]).toHaveTextContent("Failed");
     expect(within(card).getByText(/All time: 60 calls/)).toHaveTextContent("1,234,567 input tokens");
     expect(within(card).getByText("Showing the 2 most recent calls.")).toBeInTheDocument();
+  });
+
+  it("shows the tokens read from the prompt cache (R2a)", async () => {
+    const cached = {
+      items: [{ ...USAGE.items[0], cache_read_tokens: 4100, cache_write_tokens: 0 }],
+      totals: { ...USAGE.totals, calls: 1, cache_read_tokens: 32000, cache_write_tokens: 4100 },
+    };
+    backend({ "GET /api/settings/usage": () => ({ body: cached }) });
+    await openSettings();
+    const card = await screen.findByRole("region", { name: "AI usage" });
+    const table = await within(card).findByRole("table");
+    expect(within(table).getByRole("columnheader", { name: "Cached tokens" })).toBeInTheDocument();
+    expect(within(table).getAllByRole("row")[1]).toHaveTextContent("4,100");
+    expect(within(card).getByText(/All time: 1 call/)).toHaveTextContent("32,000 read from the cache");
   });
 
   it("explains when usage can't be loaded", async () => {

@@ -663,3 +663,17 @@ def test_downgrade_of_0031_removes_only_the_role_list_additions(migrated: Path) 
     assert engagements - fewer[2] == {"lanes_from_list"}
     db.upgrade(migrated)
     assert shape() == (tables, roles, engagements)
+
+
+def test_downgrade_of_0032_removes_only_the_cache_columns(migrated: Path) -> None:
+    def columns() -> set[str]:
+        engine = db.make_engine(migrated)
+        found = {c["name"] for c in inspect(engine).get_columns("ai_calls")}
+        engine.dispose()
+        return found
+
+    before = columns()
+    db.downgrade(migrated, "0031")
+    assert before - columns() == {"cache_read_tokens", "cache_write_tokens"}
+    db.upgrade(migrated)
+    assert columns() == before

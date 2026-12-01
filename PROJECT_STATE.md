@@ -1,5 +1,5 @@
 # Project State
-*Last updated: 2026-12-01 (spine-first plan approved, R0 viewer, R1a stages and common steps, R1b what to read, R1c Claude proposes the common steps, R1d role list per unit: DECISIONS 116-121) — update after EVERY increment*
+*Last updated: 2026-12-01 (spine-first plan approved, R0 viewer, R1a stages and common steps, R1b what to read, R1c Claude proposes the common steps, R1d role list per unit, R2 approved, R2a two models and caching: DECISIONS 116-123) — update after EVERY increment*
 
 ## What this project is
 Process Map Studio is a local app for Eric (non-technical owner) that turns SME interview transcripts and process documents into an evidence-traceable current-state swimlane map. Claude drafts the map from the documents, every AI claim is checked against the sources before it can appear, and Eric reviews and publishes. The full specification is PRD_ProcessMapStudio.md (v1.12 drafted 2026-10-12 at Eric's request: Reality views P13 and a coherence review; v1.11 adopted 2026-10-05). Every phase, P0a to P13, is built against it; see Current status and DECISIONS.md).
@@ -13,7 +13,9 @@ Process Map Studio is a local app for Eric (non-technical owner) that turns SME 
 - **R1c is built** (DECISIONS 120): on Setup, Claude proposes a stage's common steps from one to three documents' sections marked Read, each step with checked quotes; a milestone checklist is reported as mentioned or not; Eric ticks the steps to add. New locked instruction file `SP_propose` v1; migration 0030. Open for Eric: a live run with his key on two or three real SOPs.
 - **R1d is built** (DECISIONS 121): lanes carry their Org Modeling role family (RF-nn), typed or imported from the unit's return file; "Lanes from this list only" stops drafts adding lanes from phrases; each unknown phrase is mapped once on Setup (kept as the lane's other name, waiting steps placed). Migration 0031. **R1 is complete.**
 - R1 is tagged `release-r1`.
-- **Next: R2** (fit to spine). Design written for Eric's approval: `docs/design/R2_fit_to_spine.md` (decisions E1–E7). Nothing of R2 is built until he approves; then R2a (reading model, routing, caching) first.
+- **R2 approved** (DECISIONS 122, E1–E7 as recommended; design `docs/design/R2_fit_to_spine.md`).
+- **R2a is built** (DECISIONS 123): reading model (Sonnet 5.5) and drafting model (Opus 5.5) in Settings, reading stages routed to the reading model, prompt caching with cached tokens in AI usage, reading model in the run record, prices for Sonnet 5.5 and Haiku 5.5. Migration 0032.
+- **Next: R2b** (spine-mode draft: S1 document v6 with step codes, S2 by code, steps from the spine, phases from stages, lanes from the list, No evidence yet, candidates).
 - Change requests for the other apps, all optional: `docs/sibling_change_requests/`.
 - Flagged to Eric: `org_structure_PAX.csv` is in two public sibling repositories.
 

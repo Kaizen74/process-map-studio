@@ -30,7 +30,7 @@ test("first run: add name and key, test the connection, checklist ticks", async 
   await expect(results.getByRole("listitem").filter({ hasText: "Key valid" })).toContainText("Pass");
 
   const model = page.getByRole("region", { name: "Model" });
-  await expect(model.getByLabel("Model")).toContainText("Claude Opus 5.5 (illustrative mock)");
+  await expect(model.getByLabel("Drafting model")).toContainText("Claude Opus 5.5 (illustrative mock)");
 
   await page.getByRole("link", { name: "Engagements" }).click();
   await expect(page.getByText("1 of 3 steps done")).toBeVisible();

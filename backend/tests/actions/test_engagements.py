@@ -351,6 +351,7 @@ def test_model_change_writes_an_audit_row(settings_config: AppConfig, sessions: 
         "model": "claude-sonnet-5",
         "effort": "medium",
         "verifier_enabled": False,
+        "reading_model": "claude-sonnet-5-5",  # R2a: not sent, so kept as it was
     }
 
 

@@ -34,6 +34,8 @@ class SettingsView(BaseModel):
     key_set: bool
     key_last4: str
     draft_cost_limit_usd: float | None = None  # the most one draft may cost (2026-10-19)
+    # R2a (DECISIONS 123): the model the reading stages use (the drafting model when none set).
+    reading_model: str = ""
 
 
 class ProfileUpdate(BaseModel):
@@ -106,6 +108,7 @@ class ModelUpdate(BaseModel):
     model: str
     effort: str
     verifier_enabled: bool
+    reading_model: str | None = None  # R2a: kept when left out; "" = the drafting model
 
 
 # --- Engagements and roles (API_CONTRACT.md → Engagements and roles) -------------------------
@@ -596,6 +599,9 @@ class AiCallRecord(BaseModel):
     duration_ms: int = 0
     status: str  # ok · repaired · invalid · refused · truncated · error · mock
     input_hash: str
+    # R2a (DECISIONS 123): prompt caching; input_tokens counts only the uncached rest.
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
 
 
 class AiAnswer(BaseModel):
@@ -756,6 +762,8 @@ class RunRecord(BaseModel):
     verifier: bool
     instructions: dict[str, str]  # prompt or question-bank name → version
     app_version: str
+    # R2a (DECISIONS 123): the reading stages' model; None in records made before R2a.
+    reading_model: str | None = None
 
 
 class RefreshCheck(BaseModel):
@@ -827,6 +835,8 @@ class AiUsageRow(BaseModel):
     output_tokens: int
     duration_ms: int
     status: str
+    cache_read_tokens: int = 0  # R2a (DECISIONS 123)
+    cache_write_tokens: int = 0
 
 
 class AiUsage(BaseModel):

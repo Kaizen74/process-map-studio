@@ -342,7 +342,7 @@ def test_usage_lists_calls_newest_first_without_any_text(client: TestClient) -> 
     assert stamps == sorted(stamps, reverse=True)
     assert set(body["items"][0]) == {
         "id", "created_at", "job_id", "stage_id", "prompt_version", "model", "input_tokens",
-        "output_tokens", "duration_ms", "status",
+        "output_tokens", "duration_ms", "status", "cache_read_tokens", "cache_write_tokens",
     }  # fmt: skip
     assert body["items"][0]["status"] == "mock"
     assert "load plan" not in response.text.lower()

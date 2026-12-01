@@ -98,7 +98,17 @@ def _view(values: Mapping[str, str]) -> SettingsView:
         key_set=bool(key),
         key_last4=settings_store.mask_key(key),
         draft_cost_limit_usd=draft_cost_limit(values),
+        reading_model=reading_model(values),
     )
+
+
+SAME_MODEL = "same"  # ANTHROPIC_READING_MODEL: read with the drafting model
+
+
+def reading_model(values: Mapping[str, str]) -> str:
+    """The reading stages' model (R2a, DECISIONS 123): the drafting model when none is set."""
+    chosen = values.get("ANTHROPIC_READING_MODEL", "").strip()
+    return values["ANTHROPIC_MODEL"] if chosen in ("", SAME_MODEL) else chosen
 
 
 BAD_LIMIT = "Enter an amount above 0 and up to 1,000, or leave it empty for no limit."
@@ -264,11 +274,17 @@ def update_model(
     verifier_enabled: bool,
     *,
     sessions: sessionmaker[Session] | None = None,
+    reading: str | None = None,
 ) -> Result[SettingsView]:
-    """Save the model, effort and verifier switch; log it and write an audit row (PRD §3.4)."""
+    """Save the model, effort, verifier switch and reading model; log it and write an audit row
+    (PRD §3.4, R2a)."""
     model = model.strip()
     if not _MODEL_ID.match(model):
         return Err(ErrorKind.VALIDATION, BAD_MODEL, {"field": "model"})
+    if reading is not None:
+        reading = reading.strip()
+        if reading and not _MODEL_ID.match(reading):
+            return Err(ErrorKind.VALIDATION, BAD_MODEL, {"field": "reading_model"})
     if effort not in EFFORT_LEVELS:
         return Err(ErrorKind.VALIDATION, BAD_EFFORT, {"field": "effort"})
     match get_settings(config):
@@ -276,11 +292,14 @@ def update_model(
             return err
         case Ok(value=before):
             pass
-    for name, value in (
+    changes = [
         ("ANTHROPIC_MODEL", model),
         ("ANTHROPIC_EFFORT", effort),
         ("VERIFIER_ENABLED", "1" if verifier_enabled else "0"),
-    ):
+    ]
+    if reading is not None:  # "" is kept as SAME_MODEL: an empty .env value means the default
+        changes.append(("ANTHROPIC_READING_MODEL", reading or SAME_MODEL))
+    for name, value in changes:
         match _save(config, name, value):
             case Err() as err:
                 return err
@@ -295,6 +314,7 @@ def update_model(
         before.verifier_enabled,
         verifier_enabled,
     )
+    now_reading = (reading or model) if reading is not None else before.reading_model
     if sessions is not None:
         with session_scope(sessions) as session:
             audit.record(
@@ -307,8 +327,14 @@ def update_model(
                     "model": before.model,
                     "effort": before.effort,
                     "verifier_enabled": before.verifier_enabled,
+                    "reading_model": before.reading_model,
                 },
-                after={"model": model, "effort": effort, "verifier_enabled": verifier_enabled},
+                after={
+                    "model": model,
+                    "effort": effort,
+                    "verifier_enabled": verifier_enabled,
+                    "reading_model": now_reading,
+                },
             )
     return get_settings(config)
 

@@ -5,12 +5,12 @@ Gathered once per run from Settings and the Models API, so a draft uses one mode
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from pydantic import BaseModel
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.actions.settings import effective_settings
+from app.actions.settings import effective_settings, reading_model
 from app.config import AppConfig
 from app.db import session_scope
 from app.domain.models import AiCallRecord
@@ -48,6 +48,23 @@ class AiContext:
     structured_outputs: bool
     pdf_input: bool
     verifier_enabled: bool = True  # S3b, the independent verifier (Settings, on by default)
+    # R2a (DECISIONS 123): the reading stages' model and what it supports; "" = the model above.
+    reading_model: str = ""
+    reading_effort: str | None = None
+    reading_structured_outputs: bool = True
+    reading_pdf_input: bool = True
+
+    def reading(self) -> AiContext:
+        """This context for a reading stage (S0 OCR, S1, S3, S3b, S3c): the reading model."""
+        if not self.reading_model or self.reading_model == self.model:
+            return self
+        return replace(
+            self,
+            model=self.reading_model,
+            effort=self.reading_effort,
+            structured_outputs=self.reading_structured_outputs,
+            pdf_input=self.reading_pdf_input,
+        )
 
 
 def _flag(value: str) -> bool:
@@ -103,6 +120,20 @@ def ai_context(config: AppConfig) -> Result[AiContext]:
         case Ok(value=summary):
             pass
     effort = values["ANTHROPIC_EFFORT"]
+    reader, read = reading_model(values), summary
+    if reader != model:
+        match ai_service.get_model(conn, reader):
+            case Err(kind=ErrorKind.NOT_FOUND) as err:
+                return Err(
+                    ErrorKind.VALIDATION,
+                    f"The reading model {reader} isn't available to your API key. Choose another "
+                    "in Settings.",
+                    err.details,
+                )
+            case Err() as err:
+                return ai_failure(err)
+            case Ok(value=read):
+                pass
     return Ok(
         AiContext(
             conn=conn,
@@ -111,6 +142,10 @@ def ai_context(config: AppConfig) -> Result[AiContext]:
             structured_outputs=summary.structured_outputs,
             pdf_input=summary.pdf_input,
             verifier_enabled=_flag(values["VERIFIER_ENABLED"]),
+            reading_model=reader,
+            reading_effort=effort if effort in read.effort_levels else None,
+            reading_structured_outputs=read.structured_outputs,
+            reading_pdf_input=read.pdf_input,
         )
     )
 

@@ -284,6 +284,10 @@ A typical engagement, start to finish (each step has its own section above):
 9. After the SME session, **Reopen as new draft** on **Published**, make the changes and publish the next version.
 
 ## What changed recently
+- 2026-12-01: **Two models and cheaper repeated instructions** (R2a), in Settings → **Model**:
+  - **Reading model** (Claude Sonnet 5.5 at first) reads your sources, compares them and checks each fact. **Drafting model** (Claude Opus 5.5) builds the map, its questions and plain words. Choose **Same as the drafting model** to use one model for everything.
+  - The instructions Claude gets are now kept in Anthropic's prompt cache for a few minutes, so the later parts of a draft pay much less for them. **AI usage** shows the cached tokens.
+  - A refresh check now also says when the reading model changed since a draft was made.
 - 2026-12-01: **A role list per unit** (R1d), on Setup:
   - Each lane on **Roles and lanes** has a **Role family** box: type its Org Modeling code (for example RF-03), so the same code is the same lane in every unit.
   - Or, on the new **Role list** card, click **Import role families from Org Modeling…** and choose the unit's return file from Org Modeling. Tick the families that are this unit's lanes and click **Import**. Lanes named like a family are linked to it; the others are added.

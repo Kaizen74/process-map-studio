@@ -89,7 +89,7 @@ Errors: `503 AI_RATE_LIMIT`, `500 IO` as above.
 Used by: Settings screen, "Model" card.
 
 ### PUT /api/settings/model
-Request: `{"model": "claude-opus-5-5", "effort": "high", "verifier_enabled": true}` — `model` is a model ID (lower-case letters, digits, dots and dashes); `effort` one of `low`, `medium`, `high`, `xhigh`, `max`.
+Request: `{"model": "claude-opus-5-5", "effort": "high", "verifier_enabled": true, "reading_model": "claude-sonnet-5-5"}` — `model` is a model ID (lower-case letters, digits, dots and dashes); `effort` one of `low`, `medium`, `high`, `xhigh`, `max`; `reading_model` (R2a, DECISIONS 123; optional, kept when left out) a model ID or `""` for "the same as the drafting model". The settings object carries `reading_model` (the ID in use for reading: the drafting model's when none is set). Error for a bad reading model: `422` field `reading_model`, the same message as for `model`.
 Response `200`: the settings object.
 Errors: `422 VALIDATION`; `500 IO`. (The change is written to the app log now and to the audit log once the database arrives in phase P1.)
 Used by: Settings screen, "Model" card.
@@ -116,9 +116,12 @@ Response `200`:
 ```json
 {"items": [{"id": "…", "created_at": "…", "job_id": "…", "stage_id": "S1_extract_interview",
             "prompt_version": "1", "model": "claude-opus-5-5", "input_tokens": 5120,
-            "output_tokens": 830, "duration_ms": 14200, "status": "ok"}],
- "totals": {"calls": 12, "input_tokens": 61000, "output_tokens": 9800}}
+            "output_tokens": 830, "duration_ms": 14200, "status": "ok",
+            "cache_read_tokens": 4100, "cache_write_tokens": 0}],
+ "totals": {"calls": 12, "input_tokens": 61000, "output_tokens": 9800,
+            "cache_read_tokens": 32000, "cache_write_tokens": 4100}}
 ```
+`cache_read_tokens` and `cache_write_tokens` (R2a, DECISIONS 123): tokens of the call's instructions read from, or written to, the prompt cache; `input_tokens` counts only the rest. A call made before R2a shows 0.
 `status`: `ok` · `error` · `mock` (answered from the offline test answers) · `invalid` (the answer didn't match the format; a repair call follows) · `repaired` (the repair call's answer matched) · `truncated` (the answer was cut off at the length limit) · `refused` (Claude declined to answer). Shown on the card as OK, Failed, Test answer, Wrong format, Repaired, Cut off and Declined. `totals` cover every call ever made, not just the rows returned.
 Errors: `422 VALIDATION` (limit out of range). Used by: Settings screen, "AI usage" card (phase P3).
 
@@ -1202,7 +1205,7 @@ What drafting this engagement now would probably cost, before it starts. Respons
 - **What the refresh changed (anti-drift, 2026-09-30):** among the steps Eric hadn't reviewed, compared by step key with the draft before the refresh: `{"kept": 4, "new_steps": ["Check fuel figures"], "no_longer_drafted": ["Brief the crew"], "renamed": [{"before": "Issue load sheet", "after": "Issue final load sheet"}]}` (activities, decisions and approvals only; labels in process order, names hidden). It is in the audit row's `after.changes`, in the job's message, and on `GET /engagements/{id}/draft` as `last_refresh` so the Draft screen shows it.
 Errors: `404` ("That version doesn't exist."); `409` "Only the current draft can be refreshed." · "A draft map is already being made." · "The draft can't start yet: …" (readiness). Used by: Draft screen and Review (P6).
 
-**Run record (anti-drift, 2026-09-30).** Every draft and refresh stamps its version with how it was made: `{"model": "claude-…", "effort": "high" | null, "verifier": true, "instructions": {"S1_extract_interview": "1", …, "question_bank": "1.0"}, "app_version": "1.0.0"}` — `effort` as used (`null` when the model has no effort setting), `verifier` whether the independent verifier (S3b) ran, `instructions` the version of every stage prompt and of the question bank (each version pinned to its wording by the instruction lock). A draft made before this record existed has none (`null`).
+**Run record (anti-drift, 2026-09-30).** Every draft and refresh stamps its version with how it was made: `{"model": "claude-…", "effort": "high" | null, "verifier": true, "instructions": {"S1_extract_interview": "1", …, "question_bank": "1.0"}, "app_version": "1.0.0"}` — `effort` as used (`null` when the model has no effort setting), `verifier` whether the independent verifier (S3b) ran, `instructions` the version of every stage prompt and of the question bank (each version pinned to its wording by the instruction lock). A draft made before this record existed has none (`null`). R2a (DECISIONS 123) adds `"reading_model": "claude-sonnet-5-5"` (the model the reading stages used; `null` in records made before), and the refresh check says "The reading model changed: this draft was read with A; a refresh now reads with B." when it differs.
 
 ### GET /api/versions/{vid}/refresh-check
 What a refresh would do differently from the run that made this version, so drift between runs made at different times is visible before Eric starts one (warn, never block). Request: none; no AI call (the model's own capabilities aren't looked up).

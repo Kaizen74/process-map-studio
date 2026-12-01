@@ -596,6 +596,9 @@ class AiCall(Row):
     status: Mapped[str] = mapped_column(String(16))
     input_hash: Mapped[str] = mapped_column(String(64), default="")
     web_searches: Mapped[int] = mapped_column(Integer, default=0)
+    # 0032 (DECISIONS 123): prompt caching; input_tokens counts only the uncached rest.
+    cache_read_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    cache_write_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 # --- Gap analysis (PRD §3.11) --------------------------------------------------------------

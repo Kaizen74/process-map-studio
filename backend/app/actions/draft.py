@@ -61,6 +61,10 @@ from app.repositories import sources as sources_repo
 from app.services import parsing, prompts
 
 Sessions = sessionmaker[Session]
+
+# R2a (DECISIONS 123): the stages that read and check (S0 and S1 are called directly) use the
+# reading model; S2, S4, S4b, S5 and the questions use the drafting model.
+READING_STAGES = frozenset({s3_calibrate.calibrate, s3b_verify.verify, s3c_sensemaking.sense})
 Enqueue = Callable[[str], None]
 
 DRAFT_JOB = "draft"
@@ -332,7 +336,7 @@ def run_draft(config: AppConfig, sessions: Sessions, job_id: str) -> Result[str]
         for source in ready:
             if source.format == "pdf" and source.ocr_pages:
                 match s0_normalise.read_scanned_pages(
-                    config, sessions, ctx, source_id=source.id, job_id=job_id
+                    config, sessions, ctx.reading(), source_id=source.id, job_id=job_id
                 ):
                     case Err() as err:
                         return failed(err)
@@ -344,7 +348,12 @@ def run_draft(config: AppConfig, sessions: Sessions, job_id: str) -> Result[str]
         progress.start("extract", "check")
         for index, source in enumerate(ready, start=1):
             match s1_extract.extract_source(
-                config, sessions, ctx, version_id=version.id, source_id=source.id, job_id=job_id
+                config,
+                sessions,
+                ctx.reading(),
+                version_id=version.id,
+                source_id=source.id,
+                job_id=job_id,
             ):
                 case Err() as err:
                     return failed(err)
@@ -371,8 +380,10 @@ def run_draft(config: AppConfig, sessions: Sessions, job_id: str) -> Result[str]
             if not skipped:
                 progress.start(sid)
             for stage in stages:
+                # R2a (DECISIONS 123): reading stages use the reading model.
+                stage_ctx = ctx.reading() if stage in READING_STAGES else ctx
                 if isinstance(
-                    outcome := _run(stage, config, sessions, ctx, version.id, job_id), Err
+                    outcome := _run(stage, config, sessions, stage_ctx, version.id, job_id), Err
                 ):
                     return failed(outcome)
             if skipped:

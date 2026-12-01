@@ -32,6 +32,8 @@ export interface Settings {
   draft_cost_limit_usd: number | null;
   key_set: boolean;
   key_last4: string;
+  /** R2a (DECISIONS 123): the model the reading stages use (the drafting model when none is set). */
+  reading_model?: string;
 }
 
 export interface WebSearchTest {
@@ -64,6 +66,8 @@ export interface ModelUpdate {
   model: string;
   effort: string;
   verifier_enabled: boolean;
+  /** R2a: a model ID, or "" to read with the drafting model; left out, it is kept. */
+  reading_model?: string;
 }
 
 /** Codebook tier 2 settings Eric chooses per engagement (PRD Appendix E, §5.4 Setup; C7a). */
@@ -588,11 +592,20 @@ export interface AiUsageRow {
   output_tokens: number;
   duration_ms: number;
   status: "ok" | "error" | "mock";
+  /** R2a (DECISIONS 123): tokens read from and written to the prompt cache. */
+  cache_read_tokens?: number;
+  cache_write_tokens?: number;
 }
 
 export interface AiUsage {
   items: AiUsageRow[];
-  totals: { calls: number; input_tokens: number; output_tokens: number };
+  totals: {
+    calls: number;
+    input_tokens: number;
+    output_tokens: number;
+    cache_read_tokens?: number;
+    cache_write_tokens?: number;
+  };
 }
 
 // --- The map as a graph (API_CONTRACT.md → Draft: graph, lint) — phase P4 ------------------

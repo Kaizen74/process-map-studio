@@ -45,7 +45,7 @@ def test_an_estimate_before_any_real_draft_is_assumed(built: tuple[TestClient, s
     assert (found["input_tokens"], found["output_tokens"]) == (chars, round(chars * 0.5))
     assert found["cost_usd"] == round((chars * 4 + round(chars * 0.5) * 20) / 1_000_000, 2)
     assert (found["limit_usd"], found["over_limit"], found["prices_checked_on"]) == (
-        None, False, "2026-10-19")  # fmt: skip
+        None, False, "2026-12-01")  # fmt: skip  # the price list as checked (R2a)
     assert client.get("/api/engagements/nope/draft/estimate").status_code == 404
 
 
