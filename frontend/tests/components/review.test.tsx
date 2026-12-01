@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DraftState } from "../../src/api/types";
 import { firstNeedingAttention } from "../../src/lib/review";
-import { fitScale } from "../../src/features/review/useFitScale";
+import { fitWidth as fitScale } from "../../src/lib/mapView";
 import { HeaderStrip } from "../../src/features/review/HeaderStrip";
 import { seriousViolations } from "../axe";
 import { ENGAGEMENT, READINESS, fakeApi, renderApp } from "../renderApp";
@@ -190,11 +190,35 @@ describe("Review screen (PRD §5.6)", () => {
       await screen.findByText("Draft v0.1");
       const stage = container.querySelector<HTMLElement>(".map-stage");
       expect(stage?.style.transform).toBe(`scale(${834 / SAMPLE.views.done.canvas.w})`); // As done (V2)
-      fireEvent.click(screen.getByRole("radio", { name: "100%" }));
+      // R0 (DECISIONS 117): the zoom buttons sit above the map, each saying whether it is on.
+      fireEvent.click(screen.getByRole("button", { name: "100%" }));
       expect(container.querySelector<HTMLElement>(".map-stage")?.style.transform).toBe("scale(1)");
+      expect(screen.getByRole("button", { name: "100%" })).toHaveAttribute("aria-pressed", "true");
     } finally {
       width.mockRestore();
     }
+  });
+
+  it("asks the backend for steps with no lane apart, and for the phases folded (R0)", async () => {
+    const urls: string[] = [];
+    fakeApi({
+      "GET /api/engagements/e1": () => ({ body: { ...ENGAGEMENT, trigger: "Flight scheduled" } }),
+      "GET /api/engagements/e1/readiness": () => ({ body: READINESS }),
+      "GET /api/engagements/e1/draft": () => ({ body: DRAFTED }),
+      [`GET /api/versions/${VID}/graph`]: (_body, url) => ({ body: graphFor(url) }),
+      [`GET /api/versions/${VID}/layout`]: (_body, url) => {
+        urls.push(url);
+        return { body: url.includes("fold=") ? SAMPLE.views.done_folded : layoutFor(url) };
+      },
+    });
+    renderApp(PATH);
+    await screen.findByText("Draft v0.1");
+    expect(urls.at(-1)).toContain("aside=1");
+    const fold = SAMPLE.views.done_folded.folded?.[0];
+    fireEvent.click(screen.getByRole("button", { name: "Phases" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: fold?.label ?? "" }));
+    await screen.findByRole("button", { name: new RegExp(`^${fold?.label}: phase folded`) });
+    expect(urls.at(-1)).toContain(`fold=${fold?.phase_id}`);
   });
 
   it("remembers the lens in this browser", async () => {

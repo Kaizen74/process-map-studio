@@ -8,6 +8,7 @@ import {
   getAudit,
   getElement,
   getLayout,
+  type LayoutOptions,
   getNextSteps,
   listMergeProposals,
   listQuestions,
@@ -38,10 +39,18 @@ export function useGraph(versionId: string | null, view?: AsView) {
 }
 
 /** One view's layout (the workbench), or the combined map's when no view is given. */
-export function useLayout(versionId: string | null, view?: AsView, showOther = false) {
+export function useLayout(versionId: string | null, view?: AsView, showOther = false, options: LayoutOptions = {}) {
+  const fold = [...(options.fold ?? [])].sort();
+  const aside = options.aside === true;
   return useQuery({
-    queryKey: ["versions", versionId ?? "", "layout", ...(view ? [view, showOther] : [])],
-    queryFn: () => getLayout(versionId ?? "", view, showOther),
+    queryKey: [
+      "versions",
+      versionId ?? "",
+      "layout",
+      ...(view ? [view, showOther] : []),
+      ...(fold.length > 0 || aside ? [fold.join(","), aside] : []),
+    ],
+    queryFn: () => getLayout(versionId ?? "", view, showOther, { fold, aside }),
     enabled: Boolean(versionId),
     // Switching views keeps the map on screen until the other view's layout arrives (never
     // another version's map).

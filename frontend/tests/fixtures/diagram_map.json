@@ -916,7 +916,9 @@
           },
           "ghost": false
         }
-      ]
+      ],
+      "folded": [],
+      "unplaced": []
     },
     "documented": {
       "view": "documented",
@@ -1348,7 +1350,9 @@
           },
           "ghost": false
         }
-      ]
+      ],
+      "folded": [],
+      "unplaced": []
     }
   },
   "next_steps": {

@@ -6,8 +6,11 @@ none, and everything on it is in both views. A line is in a view only if both it
 
 from __future__ import annotations
 
+from collections import Counter
+
+from app.domain.enums import ElementKind
 from app.domain.graph import Graph, GraphEdge
-from app.domain.layout import Layout
+from app.domain.layout import Layout, LayoutFold
 from app.domain.sensemaking import View
 
 VIEWS: tuple[View, ...] = ("done", "documented")
@@ -123,3 +126,79 @@ def _ends(
     else:
         ends = [c for c in children[element_id] if not any(e.from_ == c for e in inside)]
     return ends or children[element_id][:1]
+
+
+# --- R0 viewer (DECISIONS 117): folded phases and steps still to place --------------------------
+
+STEP_KINDS = {ElementKind.ACTIVITY.value, ElementKind.DECISION.value, ElementKind.APPROVAL.value}
+FOLD_PREFIX = "phase:"
+
+
+def set_aside_unplaced(graph: Graph) -> tuple[Graph, list[str]]:
+    """Steps with no lane (no role, or a role no longer on the map) are left off the canvas and
+    listed instead; each line through one is bridged, keeping the line into it (so a decision's
+    labelled exit stays labelled). Returns the graph to draw and the IDs set aside, in order."""
+    roles = {r.id for r in graph.roles}
+    aside = [e.id for e in graph.elements if e.kind in STEP_KINDS and e.lane_role_id not in roles]
+    if not aside:
+        return graph, []
+    edges = list(graph.edges)
+    for x in aside:
+        into = [e for e in edges if e.to == x and e.from_ != x]
+        out = [e for e in edges if e.from_ == x and e.to != x]
+        edges = [e for e in edges if e.from_ != x and e.to != x]
+        seen = {(e.from_, e.to, e.kind) for e in edges}
+        for a in into:
+            for b in out:
+                key = (a.from_, b.to, a.kind)
+                if a.from_ == b.to or key in seen:
+                    continue
+                seen.add(key)
+                edges.append(a.model_copy(update={"id": f"{a.id}~{b.id}", "to": b.to}))
+    gone = set(aside)
+    elements = [e for e in graph.elements if e.id not in gone]
+    return graph.model_copy(update={"elements": elements, "edges": edges}), aside
+
+
+def fold_phases(graph: Graph, phase_ids: list[str]) -> tuple[Graph, list[LayoutFold]]:
+    """Each named phase drawn as one box in the lane where most of its steps sit (the first such
+    lane on a tie), at its first step's place; lines into or out of the phase join the box and
+    lines inside it are not drawn. Unknown or empty phases are ignored."""
+    names = {p.id: p.name for p in graph.phases}
+    elements = list(graph.elements)
+    edges = list(graph.edges)
+    folds: list[LayoutFold] = []
+    for phase_id in dict.fromkeys(phase_ids):
+        members = [e for e in elements if e.phase_id == phase_id and e.kind in STEP_KINDS]
+        if phase_id not in names or not members:
+            continue
+        lanes = Counter(e.lane_role_id for e in members)
+        lane = max(lanes, key=lambda r: (lanes[r], -[e.lane_role_id for e in members].index(r)))
+        node = FOLD_PREFIX + phase_id
+        count = len(members)
+        box = members[0].model_copy(
+            update={"id": node, "code": None, "kind": ElementKind.ACTIVITY.value,
+                    "label": names[phase_id], "lane_role_id": lane}
+        )  # fmt: skip
+        inside = {e.id for e in members}
+        first = elements.index(members[0])
+        elements = (
+            [e for e in elements[:first] if e.id not in inside]
+            + [box]
+            + [e for e in elements[first:] if e.id not in inside]
+        )
+        joined: list[GraphEdge] = []
+        seen: set[tuple[str, str, str]] = set()
+        for e in edges:
+            a = node if e.from_ in inside else e.from_
+            b = node if e.to in inside else e.to
+            if a == b or (a, b, e.kind) in seen:
+                continue
+            seen.add((a, b, e.kind))
+            changed = a != e.from_ or b != e.to
+            joined.append(e.model_copy(update={"id": f"{e.id}@{phase_id}", "from_": a, "to": b})
+                          if changed else e)  # fmt: skip
+        edges = joined
+        folds.append(LayoutFold(node_id=node, phase_id=phase_id, label=names[phase_id],
+                                step_count=count))  # fmt: skip
+    return graph.model_copy(update={"elements": elements, "edges": edges}), folds

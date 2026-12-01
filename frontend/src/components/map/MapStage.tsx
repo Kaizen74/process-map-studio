@@ -20,11 +20,13 @@ export interface MapStageProps {
   selectedId: string | null;
   onSelect: (elementId: string) => void;
   /** Steps with a picture that isn't discarded: the has-images marker (PRD §5.5). */
-  withImages?: ReadonlySet<string>;
+  withImages?: ReadonlySet<string> | undefined;
   /** The Exceptions lens: each step's route in this view, from the backend (X2). */
-  routes?: ReadonlyMap<string, ExceptionStep>;
+  routes?: ReadonlyMap<string, ExceptionStep> | undefined;
   /** The Volume and wait lens (R8): each step's line from the system figures. */
   volume?: ReadonlyMap<string, VolumeLine> | undefined;
+  /** R0 (DECISIONS 117): unfold a phase drawn as one box. Without it, folded boxes can't be opened. */
+  onUnfold?: ((phaseId: string) => void) | undefined;
 }
 
 /**
@@ -43,6 +45,7 @@ export function MapStage({
   withImages,
   routes,
   volume,
+  onUnfold,
 }: MapStageProps) {
   const elements = new Map(graph.elements.map((e) => [e.id, e]));
   const roles = new Map(graph.roles.map((r) => [r.id, r.name]));
@@ -51,6 +54,7 @@ export function MapStage({
   const longest = longestStep(graph.elements);
   const { w, h } = layout.canvas;
   const bandEnd = layout.lanes[0]?.y ?? h;
+  const folds = new Map((layout.folded ?? []).map((f) => [f.node_id, f]));
 
   return (
     <div className="map-viewport" style={{ width: w * scale, height: h * scale }}>
@@ -104,6 +108,25 @@ export function MapStage({
           })}
         </div>
         {layout.nodes.map((node) => {
+          const fold = folds.get(node.id);
+          if (fold) {
+            // R0: a folded phase is one box; opening it draws its steps again.
+            const steps = `${fold.step_count} ${fold.step_count === 1 ? "step" : "steps"}`;
+            return (
+              <button
+                key={node.id}
+                type="button"
+                className="map-fold"
+                style={{ left: node.x, top: node.y, width: node.w, height: node.h }}
+                aria-label={`${fold.label}: phase folded, ${steps}. Unfold`}
+                disabled={!onUnfold}
+                onClick={() => onUnfold?.(fold.phase_id)}
+              >
+                <span className="map-fold__label">{fold.label}</span>
+                <span className="map-fold__count">{steps} · unfold</span>
+              </button>
+            );
+          }
           const element = elements.get(node.id);
           if (!element) return null;
           const hasImages = withImages?.has(node.id) ?? false;

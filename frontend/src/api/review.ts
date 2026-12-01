@@ -8,9 +8,18 @@ import type { ChoosableWorkType, DataMove, GraphEdge, PaperDecider, SystemOfReco
 const enc = encodeURIComponent;
 
 // API_CONTRACT.md → Draft (layout) and Review (phase P5). The graph itself: api/draft.ts.
+/** R0 (DECISIONS 117): phases to draw folded, and whether steps with no lane are listed apart. */
+export interface LayoutOptions {
+  fold?: readonly string[];
+  aside?: boolean;
+}
+
 /** The map's layout: one view (§3.12.11), optionally with the other view's steps ghosted. */
-export const getLayout = (versionId: string, view?: AsView, showOther = false) => {
-  const query = view ? `?view=${view}${showOther ? "&show_other=1" : ""}` : "";
+export const getLayout = (versionId: string, view?: AsView, showOther = false, options: LayoutOptions = {}) => {
+  const parts = view ? [`view=${view}`, ...(showOther ? ["show_other=1"] : [])] : [];
+  if (options.fold && options.fold.length > 0) parts.push(`fold=${options.fold.map(enc).join(",")}`);
+  if (options.aside) parts.push("aside=1");
+  const query = parts.length > 0 ? `?${parts.join("&")}` : "";
   return request<Layout>(`/versions/${enc(versionId)}/layout${query}`);
 };
 

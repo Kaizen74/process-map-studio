@@ -178,6 +178,11 @@ def test_the_frontend_sample_matches_the_backend(settings_config: AppConfig) -> 
             "done_with_other": client.get(
                 f"{url}/layout", params={"view": "done", "show_other": "1"}
             ).json(),
+            # R0 (DECISIONS 117): As done with its first phase folded into one box.
+            "done_folded": client.get(
+                f"{url}/layout",
+                params={"view": "done", "fold": graph["phases"][0]["id"], "aside": "1"},
+            ).json(),
         }
         view_graphs = {
             v: client.get(f"{url}/graph", params={"view": v}).json() for v in ("done", "documented")

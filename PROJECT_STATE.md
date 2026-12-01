@@ -1,10 +1,17 @@
 # Project State
-*Last updated: 2026-11-30 (large maps built in parts: DECISIONS 115) — update after EVERY increment*
+*Last updated: 2026-12-01 (spine-first plan approved, R0 viewer: DECISIONS 116-117) — update after EVERY increment*
 
 ## What this project is
 Process Map Studio is a local app for Eric (non-technical owner) that turns SME interview transcripts and process documents into an evidence-traceable current-state swimlane map. Claude drafts the map from the documents, every AI claim is checked against the sources before it can appear, and Eric reviews and publishes. The full specification is PRD_ProcessMapStudio.md (v1.12 drafted 2026-10-12 at Eric's request: Reality views P13 and a coherence review; v1.11 adopted 2026-10-05). Every phase, P0a to P13, is built against it; see Current status and DECISIONS.md).
 
 ## Current status
+**Spine first, evidence second (2026-12-01, approved; DECISIONS 116):**
+- Releases R0 to R4. **R0 (the map viewer) is built** (DECISIONS 117): scrolling both ways, zoom, minimap, folding and focusing phases, find a step, and the To place list.
+- Waiting on Eric: approval of the two new Review screenshots. The visual check is red until then.
+- **Next: R1** (stages, spine editor and proposal, document outline and tick-to-include, flowcharts read as flowcharts, role list per unit, spine copied to another unit).
+- Change requests for the other apps, all optional: `docs/sibling_change_requests/`.
+- Flagged to Eric: `org_structure_PAX.csv` is in two public sibling repositories.
+
 **Large maps built in parts (2026-11-30, done; DECISIONS 115):** Eric's Section 04 draft (fine) failed at Building the map, most likely one answer cut off at the output limit. S4 now builds a map of more than 12 steps in parts (structure, then details in parts of 8, split on failure; a step without readable details is kept for Eric; S4 instructions v4), falls back to parts when a smaller map's one answer fails, and every stage says "cut off" or "declined" when that happened. Mock-tested: same map as one answer. Open for Eric: draft Section 04 again with his key. Proposed, not built: keep the reading when a later stage fails, so Try again doesn't repeat it.
 
 **SOP reading accuracy (2026-11-27, done; Eric's SOP Section 04 test, DECISIONS 114):** (A) PDF process documents read tidied (running header and footer, contents list, lone bullet marks left out; broken sentences joined; sections and appendices labelled) and sent in section-following parts (~30,000 characters); (B) S1 document v2 / S2 v5: a role only from a cited passage, else no lane for Eric to place; (C) the delete warning on Sources (`used_by`, `steps_citing`), "Needs a refresh." on Review (migration 0027, `removed_sources`), the per-source breakdown on Draft (`summary.sources`), a failed part split in half and retried (at most twice), a cut-off repair reported as cut off, the schema reason kept in Copy details. Checked on Eric's real SOP locally only (never committed or sent anywhere): sample quotes 8 → 9 of 12 passing, header lines sent 20–40% → 0. Open for Eric: a live draft of Section 04 alone (one flow, fine detail) with his key, compared with the reference flow of about 30 steps; files uploaded before this must be uploaded again to be read the new way.

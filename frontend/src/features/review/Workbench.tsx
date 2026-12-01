@@ -2,11 +2,11 @@ import { useCallback, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import type { ReactNode } from "react";
 import { Card, ErrorState, Skeleton } from "../../components/common";
-import { MapLegend, MapStage, MapToolbar, WalkthroughStrip, type MapView, type Zoom } from "../../components/map";
+import { MapLegend, MapToolbar, WalkthroughStrip, type MapView } from "../../components/map";
 import { AllReviewed } from "../../components/panel";
 import { useGapAnalyses } from "../../hooks/useGap";
 import { useVersionImages } from "../../hooks/useImages";
-import { useGraph, useLayout, useReviewStep } from "../../hooks/useReview";
+import { useEditStep, useGraph, useLayout, useReviewStep } from "../../hooks/useReview";
 import { useSettings } from "../../hooks/useSettings";
 import { useSystemTraces, useSystemVariants } from "../../hooks/useSystemRecords";
 import { useReality } from "../../hooks/useReality";
@@ -41,7 +41,7 @@ import { TableView } from "./TableView";
 import { handoffsFrom } from "../../lib/accountability";
 import { WorkbenchTabs } from "./WorkbenchTabs";
 import { HowToReview } from "./HowToReview";
-import { useFitScale } from "./useFitScale";
+import { MapViewer } from "./MapViewer";
 import { useLens } from "./useLens";
 import "./review.css";
 
@@ -92,7 +92,9 @@ export function Workbench({ engagementId, versionId, title, banner, below }: Wor
   const shown: AsView = asView(params.get("as"), fallback);
   const showOther = params.get("other") === "1";
   const viewGraph = useGraph(versionId, shown); // the header strip's cycle time is per view
-  const layout = useLayout(versionId, shown, showOther);
+  // R0 (DECISIONS 117): the phases drawn folded, and steps with no lane listed apart.
+  const [folded, setFolded] = useState<string[]>([]);
+  const layout = useLayout(versionId, shown, showOther, { fold: folded, aside: true });
   const pictures = useVersionImages(versionId);
   const analyses = useGapAnalyses(versionId);
   const navigate = useNavigate();
@@ -124,8 +126,7 @@ export function Workbench({ engagementId, versionId, title, banner, below }: Wor
   // The Exceptions lens (X3): each step's route in this view, fetched only while it is on.
   const unusual = useExceptions(versionId, shown, lens === "exceptions");
   const routes = new Map((unusual.data?.steps ?? []).map((s) => [s.element_id, s]));
-  const [zoom, setZoom] = useState<Zoom>("fit");
-  const [mapBox, fit] = useFitScale(layout.data?.canvas.w ?? 0);
+  const place = useEditStep(versionId ?? "", engagementId);
   const reviewStep = useReviewStep(versionId ?? "", engagementId);
   // The source viewer replaces the panel's content; it belongs to the step it was opened from
   // (or to no step, opened from a rejected claim) and closes when the selection changes.
@@ -370,8 +371,6 @@ export function Workbench({ engagementId, versionId, title, banner, below }: Wor
               onAsView={setShown}
               showOther={showOther}
               onShowOther={setShowOther}
-              zoom={zoom}
-              onZoom={setZoom}
               steps={viewSteps}
               lanes={lanes}
               phases={drawing.phases.length}
@@ -400,20 +399,26 @@ export function Workbench({ engagementId, versionId, title, banner, below }: Wor
               />
             ) : (
               <>
-                <div ref={mapBox} className={zoom === "full" ? "map-card__canvas map-card__canvas--scroll" : "map-card__canvas"}>
-                  <MapStage
-                    graph={g}
-                    layout={drawing}
-                    lens={lens}
-                    view={shown}
-                    scale={zoom === "fit" ? fit : 1}
-                    selectedId={selected?.id ?? null}
-                    onSelect={select}
-                    withImages={stepsWithImages(pictures.data ?? [])}
-                    routes={routes}
-                    volume={volume}
-                  />
-                </div>
+                <MapViewer
+                  graph={g}
+                  layout={drawing}
+                  lens={lens}
+                  view={shown}
+                  selectedId={selected?.id ?? null}
+                  onSelect={select}
+                  withImages={stepsWithImages(pictures.data ?? [])}
+                  routes={routes}
+                  volume={volume}
+                  folded={folded}
+                  onFolded={setFolded}
+                  onPlace={
+                    editable
+                      ? (elementId, roleId) => place.mutate({ elementId, patch: { lane_role_id: roleId } })
+                      : undefined
+                  }
+                  placing={place.isPending}
+                  placeError={place.error ? messageOf(place.error) : null}
+                />
                 <MapLegend lens={lens} view={shown} showOther={showOther} />
               </>
             )}

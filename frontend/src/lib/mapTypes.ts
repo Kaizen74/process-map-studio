@@ -197,6 +197,18 @@ export interface Layout {
   phases: { phase_id: string; label: string; time_window: string; x: number; w: number }[];
   nodes: LayoutNode[];
   edges: LayoutEdge[];
+  /** R0 (DECISIONS 117): phases drawn folded into one box each, when asked for. */
+  folded?: LayoutFold[];
+  /** R0: steps with no lane, left off the canvas and listed under "To place", when asked for. */
+  unplaced?: string[];
+}
+
+/** A phase drawn as one box: its node ID on the canvas and what it holds. */
+export interface LayoutFold {
+  node_id: string;
+  phase_id: string;
+  label: string;
+  step_count: number;
 }
 
 export interface EvidenceCard {

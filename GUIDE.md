@@ -284,6 +284,13 @@ A typical engagement, start to finish (each step has its own section above):
 9. After the SME session, **Reopen as new draft** on **Published**, make the changes and publish the next version.
 
 ## What changed recently
+- 2026-12-01: **A map you can move around** (R0):
+  - The map now sits in a frame that **scrolls both ways**.
+  - **Fit width**, **Whole map** and **100%** sit above it, with **−** and **+** to zoom in steps; the level shows between them. Click the map frame, then use the arrow keys to scroll and + or − to zoom.
+  - A small **minimap** in the corner shows where you are on a large map; click it to jump there.
+  - **Phases** folds a phase into one box, or **Focus on one phase** shows just that phase; click a folded box to open it again.
+  - **Find a step** takes a name or a code such as S-07.
+  - Steps no source gives a role for are listed under **To place** above the map, not in a "No lane" row. Choose each one's lane and click **Place**.
 - 2026-11-30: **Large maps are built in parts.** A map with more than 12 steps (for example a long SOP at fine detail) is no longer built from one very long answer, which could be cut off: Claude first sets out the order of the steps, then fills in their details a few steps at a time. If one step's details still can't be read, the step stays on the map without them (RACI, times) for you to fill in on Review. When drafting stops, the message now says what happened, for example "was too long and was cut off".
 - 2026-11-27: **Reading your SOPs more accurately** (after your Section 04 Acceptance test):
   - **Long PDF manuals** are read without the repeated page header and footer, the contents list or stray bullet marks; broken sentences are joined; each part sent to Claude follows the manual's own sections. Upload a manual again to have it read this way.

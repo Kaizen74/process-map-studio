@@ -1110,8 +1110,14 @@ Response `200`:
             "lens_pos": {"x": 306, "y": 492, "align": "center"}}],
  "edges": [{"id": "…", "kind": "reject", "is_back_edge": true,
             "points": [[430, 70], [430, 62], [292, 62], [292, 442]],
-            "label": "Rework", "label_pos": {"x": 424, "y": 53, "align": "right"}}]}
+            "label": "Rework", "label_pos": {"x": 424, "y": 53, "align": "right"}}],
+ "folded": [], "unplaced": []}
 ```
+- **R0 viewer (2026-12-01, DECISIONS 117):** two optional query parameters, both worked out here so the UI still only draws.
+  - `fold`: a comma-separated list of phase IDs to draw folded. Each phase becomes one box, an activity-shaped node with ID `phase:<phase_id>`, in the lane where most of its steps sit (the first such lane on a tie), at its first step's place. Lines into or out of the phase join the box; lines inside it aren't drawn. Unknown, repeated or empty phases are ignored. `folded` lists each box: `{"node_id": "phase:…", "phase_id": "…", "label": "Plan", "step_count": 3}`.
+  - `aside=1`: steps with no lane (no role, or a role no longer on the map) are left off the canvas and listed in `unplaced` (element IDs, in process order). Each line through one is bridged, keeping the line into it (so a decision's labelled exit stays labelled).
+  - Without the parameters, `folded` and `unplaced` are `[]` and everything else is unchanged.
+  - Review asks with `aside=1`, and with `fold` when Eric folds a phase or focuses on one ("Focus on one phase" = every other phase folded).
 - `nodes[].id` and `edges[].id` are the graph's element and edge IDs; every element is placed, rejected ones too (drawn faded).
 - `shape`: `rounded_rect` (activity) · `pill` (approval) · `diamond` (decision; `w`/`h` is the box around the 36 px square turned 45°) · `circle` (start) · `double_circle` (end).
 - `label_lines`: the label wrapped to at most two lines of 16 characters (ellipsis beyond); empty for start and end. `label_pos`: inside the node for activities and approvals, beneath the diamond for decisions; `y` is the top of the first line.
