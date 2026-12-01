@@ -21,6 +21,7 @@ from app.domain.models import AnotherCountry, EngagementCreate, EngagementView
 from app.domain.result import Err, ErrorKind, Ok, Result
 from app.repositories import audit
 from app.repositories import engagements as repo
+from app.repositories import role_list as role_list_repo
 from app.repositories import versions as versions_repo
 from app.services import compass as compass_service
 
@@ -61,6 +62,8 @@ def another_country(
         ):
             return _invalid("role_ids", NOT_THESE_ROLES)
         lanes = repo.lane_names(session, engagement_id, data.role_ids)
+        # DECISIONS 121: the same role family code is the same lane in every unit.
+        families = {r.name: r.family_ref for r in repo.list_roles(session, engagement_id)}
         name = (data.name or "").strip() or f"{first.process_name or first.name} — {country}"
         scope = EngagementCreate(
             name=name, country=country, conventions=first.conventions.model_dump(),
@@ -73,7 +76,9 @@ def another_country(
                 pass
         view = repo.create(session, fields, None, engagement_id)
         for lane in lanes:
-            repo.create_role(session, view.id, lane, [], False)
+            repo.create_role(session, view.id, lane, [], False, family_ref=families.get(lane))
+        if role_list_repo.lanes_from_list(session, engagement_id):
+            role_list_repo.set_lanes_from_list(session, view.id, True)
         steps = spine.copy_spine(session, engagement_id, view.id)
         audit.record(session, actor=actor_name(config),
                      action="Started this process in another country", target_type="engagement",

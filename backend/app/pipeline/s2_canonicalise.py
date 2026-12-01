@@ -46,6 +46,7 @@ from app.pipeline.context import (
 from app.repositories import claims as claims_repo
 from app.repositories import elements as map_repo
 from app.repositories import engagements as engagements_repo
+from app.repositories import role_list as role_list_repo
 from app.repositories import sources as sources_repo
 from app.repositories import versions as versions_repo
 from app.services import ai_service, grounding, prompts
@@ -397,11 +398,13 @@ def canonicalise(
     now = datetime.now(UTC).isoformat(timespec="seconds")
     with session_scope(sessions) as session:
         known = engagements_repo.list_roles(session, version.engagement_id)
+        # DECISIONS 121: with lanes from the role list only, a phrase never becomes a lane.
+        from_list = role_list_repo.lanes_from_list(session, version.engagement_id)
         taken: set[str] = set()
         for root, members in groups_in_order.items():
             first = kept[members[0]]
-            role, new = _role_for(first.lane_role, known, output.new_roles)
-            if role is None and new is not None:
+            role, new = _role_for(first.lane_role, known, [] if from_list else output.new_roles)
+            if role is None and new is not None and not from_list:
                 role = engagements_repo.create_role(
                     session,
                     version.engagement_id,
@@ -437,6 +440,13 @@ def canonicalise(
             )
             map_repo.link_claims(session, element.id, claim_ids)
             tally.steps += 1
+            if from_list and role is None and new is not None:
+                phrase, hits = _scrub(new.name, terms)
+                tally.scrubbed += hits
+                role_list_repo.record_waiting(
+                    session, version.engagement_id, version_id, phrase,
+                    grounding.normalise_text(phrase), element.stable_key,
+                )  # fmt: skip
         aside = set_aside(output, kept, by_ref, flow)
         claims_repo.set_status(session, aside, VerificationStatus.OUTSIDE_FLOW.value)
         tally.outside_flow = len(aside)
@@ -444,7 +454,7 @@ def canonicalise(
         def group_of(ref: str) -> MergeGroup:
             """One merged step as drafted, so the Merge tab can show it and Split restore it."""
             step = kept[ref]
-            role, _ = _role_for(step.lane_role, known, output.new_roles)
+            role, _ = _role_for(step.lane_role, known, [] if from_list else output.new_roles)
             return MergeGroup(
                 label=step.label,
                 kind=step.kind,

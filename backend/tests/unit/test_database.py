@@ -45,6 +45,8 @@ PRD_TABLES = {
     "section_choices",
     # Claude's proposals of common steps (migration 0030, DECISIONS 120).
     "spine_proposals",
+    # Phrases a source uses for a role not on the role list (migration 0031, DECISIONS 121).
+    "role_phrases",
 }  # fmt: skip
 # Tables added after 0001 that the PRD table doesn't list (see DECISIONS.md).
 # 0004: the sources each draft was made from; 0008: the leadership view's decision lines.
@@ -632,8 +634,32 @@ def test_downgrade_of_0030_removes_only_the_proposals(migrated: Path) -> None:
         engine.dispose()
         return found
 
+    db.downgrade(migrated, "0030")
     before = tables()
     db.downgrade(migrated, "0029")
     assert before - tables() == {"spine_proposals"}
     db.upgrade(migrated)
+    db.downgrade(migrated, "0030")
     assert tables() == before
+
+
+def test_downgrade_of_0031_removes_only_the_role_list_additions(migrated: Path) -> None:
+    def shape() -> tuple[set[str], set[str], set[str]]:
+        engine = db.make_engine(migrated)
+        inspector = inspect(engine)
+        found = (
+            set(inspector.get_table_names()),
+            {c["name"] for c in inspector.get_columns("roles")},
+            {c["name"] for c in inspector.get_columns("engagements")},
+        )
+        engine.dispose()
+        return found
+
+    tables, roles, engagements = shape()
+    db.downgrade(migrated, "0030")
+    fewer = shape()
+    assert tables - fewer[0] == {"role_phrases"}
+    assert roles - fewer[1] == {"family_ref"}
+    assert engagements - fewer[2] == {"lanes_from_list"}
+    db.upgrade(migrated)
+    assert shape() == (tables, roles, engagements)

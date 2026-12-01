@@ -336,6 +336,37 @@ Gives the codes and locks the stage. Returns the spine.
 `POST /api/engagements/{id}/another-country` now also works when the engagement has a **locked stage**, even before anything is published (previously a published version was required). It copies every stage with its steps, their codes (claimed in the new engagement's register, so the same step has the same `S-nn` in both) and `local_to` as they are. Stages not yet locked are copied unlocked, without codes.
 - The 409 for an engagement with neither becomes: "Publish a version of this engagement, or lock a stage's common steps, first: another unit starts from either."
 
+## A role list per unit (PRD §3.21, R1d; DECISIONS 121)
+
+A unit's lanes come from a **role list**: each lane may carry the Org Modeling **role family** it is (`family_ref`, `RF-nn`), the same code in every unit, besides its Capability Compass anchor role (`compass_role_ref`, DECISIONS 113). The list is typed on Setup or imported from the unit's Org Modeling return file. With **lanes from the list only** (`lanes_from_list`), a draft never makes a lane from a phrase in a source: a step whose sources name a role by a phrase that is neither a lane's name nor one of its other names is left without a lane ("To place"), and the phrase is listed once for Eric to map to a lane. Mapping keeps the phrase as that lane's other name, so later drafts and refreshes use it, and places the waiting steps of the current draft in that lane. Without the switch, drafts make lanes from phrases as before.
+
+### Roles
+- `GET /api/engagements/{id}/roles` items and `PATCH /api/roles/{rid}` gain `family_ref`: `"RF-03"` or `null`. PATCH takes `family_ref` (`RF-` and 1–3 digits, or null to unlink). Errors `422` with `field: family_ref`: "Type a role family code such as RF-03, or leave it empty." · "Another lane already is RF-03 (Ramp handling)."
+- `POST /api/engagements/{id}/another-country` also copies each lane's `family_ref` and `lanes_from_list`.
+
+### GET /api/engagements/{id}/role-list · PUT /api/engagements/{id}/role-list
+Response `200`:
+```json
+{"lanes_from_list": true, "families_linked": 5,
+ "phrases": [{"id": "…", "phrase": "staff identifying the irregularity", "status": "open",
+              "role_id": null, "waiting": 3}]}
+```
+- `phrases`: those still `open`, then those `mapped` (with `role_id`), most waiting first; `dismissed` ones are left out. `waiting`: the steps of the current draft that still have no lane and wait for this phrase.
+- PUT body `{"lanes_from_list": true}`; returns the same. Audit "Set lanes from the role list" (on/off).
+- Errors: `404` "That engagement doesn't exist. It may have been deleted."
+
+### PUT /api/role-phrases/{pid}
+Body `{"role_id": "…"}` maps the phrase; `{"role_id": null, "dismiss": true}` stops listing it. Returns the role list (as GET) with `"placed": n`, the steps of the current draft placed in the lane.
+- The phrase is added to the lane's other names (unless one of them already). Only steps still without a lane are placed; nothing else changes. A step placed this way is unreviewed, as before.
+- Errors: `404` "That phrase isn't listed any more." · "That role doesn't exist. It may have been removed."; `422` "Choose a lane, or dismiss the phrase." (`role_id`).
+- Audit "Mapped a role phrase" / "Dismissed a role phrase".
+
+### POST /api/engagements/{id}/role-families/preview · POST /api/engagements/{id}/role-families
+Body `{"file": {…}}`: an Org Modeling unit return file (`format: "compass-return"`, `format_version` 1.x, `source_app: "org-modeling"`). Only its `role_family` findings are read (ref, title, `metrics.headcount`, and `titles` when the file has them); nothing else in the file is stored.
+- **preview** returns `{"country": "Belmar", "families": [{"ref": "RF-02", "name": "Ramp handling", "headcount": 5, "titles": ["Ramp agent"], "lane": {"role_id": "…", "name": "Ramp team", "how": "family"|"name"} | null}]}` (`lane`: the lane it would update, by family code first, then by name). Applies nothing.
+- **apply** body `{"file": {…}, "refs": ["RF-01", "RF-02"]}`: for each chosen family, the lane already linked to it, or the lane with its name, gets the code and the job titles as other names; otherwise a new lane named after the family is added. Turns on `lanes_from_list`. Returns `{"roles": [ … as GET roles ], "added": 2, "linked": 1}`.
+- Errors: `422` with `field: file`: "That isn't an Org Modeling return file (compass-return 1.x from org-modeling)." · "The file has no role families."; `field: refs`: "Choose at least one role family." · "RF-09 isn't in the file."; a family named like a hidden name: "Name the work, not the person." Audit "Imported role families" with the refs.
+
 ## Claude proposes the common steps (PRD §3.21, R1c; DECISIONS 120)
 
 Optional, on demand, for a stage not yet locked. Eric ticks one to three documents of this engagement (for example two or three units' SOPs uploaded here). Claude reads only their sections marked Read (R1b) that are linked to this stage, or every section marked Read when none is linked (the whole document when no outline was saved), flowcharts included. It proposes at most 15 common steps, each with at least one verbatim quote from those passages. Every quote passes the grounding checks (§3.8: the passage was sent, the quote is in it); a step with no quote that passes is left out and counted, never shown. Names on the list of names to hide are hidden in what is sent; a proposed name that still holds one is left out. Eric may type an **industry milestone checklist** (at most 20 short names): Claude says which of them the documents mention, with a quote; the others are listed as "not mentioned in these documents" for Eric to decide. A checklist item is never turned into a step by itself, and a step's milestone is kept only when it is on Eric's list. Nothing is added to the stage until Eric chooses the steps to use. Instruction file `SP_propose` v1 (locked); every call is recorded against the job.

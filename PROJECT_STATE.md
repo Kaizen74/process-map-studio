@@ -1,5 +1,5 @@
 # Project State
-*Last updated: 2026-12-01 (spine-first plan approved, R0 viewer, R1a stages and common steps, R1b what to read, R1c Claude proposes the common steps: DECISIONS 116-120) — update after EVERY increment*
+*Last updated: 2026-12-01 (spine-first plan approved, R0 viewer, R1a stages and common steps, R1b what to read, R1c Claude proposes the common steps, R1d role list per unit: DECISIONS 116-121) — update after EVERY increment*
 
 ## What this project is
 Process Map Studio is a local app for Eric (non-technical owner) that turns SME interview transcripts and process documents into an evidence-traceable current-state swimlane map. Claude drafts the map from the documents, every AI claim is checked against the sources before it can appear, and Eric reviews and publishes. The full specification is PRD_ProcessMapStudio.md (v1.12 drafted 2026-10-12 at Eric's request: Reality views P13 and a coherence review; v1.11 adopted 2026-10-05). Every phase, P0a to P13, is built against it; see Current status and DECISIONS.md).
@@ -11,7 +11,8 @@ Process Map Studio is a local app for Eric (non-technical owner) that turns SME 
 - **R1a is built** (DECISIONS 118): stages and common steps on Setup (at most 12 stages, 15 steps each), Lock gives `S-nn` codes from the engagement's code register, and another unit can start from a locked stage, copying the stages, steps and codes. Migration 0028.
 - **R1b is built** (DECISIONS 119): each document's outline on Sources (sections, pages, flowcharts flagged, suggestions by fixed rules); Eric marks each section Read, Reference only or Leave out and may link it to a stage; a draft then reads only the sections marked Read and the estimate counts only those. Migration 0029.
 - **R1c is built** (DECISIONS 120): on Setup, Claude proposes a stage's common steps from one to three documents' sections marked Read, each step with checked quotes; a milestone checklist is reported as mentioned or not; Eric ticks the steps to add. New locked instruction file `SP_propose` v1; migration 0030. Open for Eric: a live run with his key on two or three real SOPs.
-- **Next: R1d** (role list per unit: RF-nn families, Org Modeling import, each phrase mapped once to a family).
+- **R1d is built** (DECISIONS 121): lanes carry their Org Modeling role family (RF-nn), typed or imported from the unit's return file; "Lanes from this list only" stops drafts adding lanes from phrases; each unknown phrase is mapped once on Setup (kept as the lane's other name, waiting steps placed). Migration 0031. **R1 is complete.**
+- **Next: R2** (fit to spine): passages of the ticked sections fitted to the locked common steps with a reading model, candidates, review by exception, verification by risk, enforced caps. To be detailed in the PRD before it is built.
 - Change requests for the other apps, all optional: `docs/sibling_change_requests/`.
 - Flagged to Eric: `org_structure_PAX.csv` is in two public sibling repositories.
 

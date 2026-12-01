@@ -292,6 +292,8 @@ export interface Role {
   lane_order: number | null;
   /** DECISIONS 113: the Capability Compass role this lane is (RL-014); null when not linked. */
   compass_role_ref?: string | null;
+  /** DECISIONS 121: the Org Modeling role family this lane is (RF-03); null when not linked. */
+  family_ref?: string | null;
 }
 
 export interface RoleCreate {
@@ -301,7 +303,7 @@ export interface RoleCreate {
 }
 
 export type RolePatch = Partial<
-  Pick<Role, "name" | "aliases" | "is_system" | "compass_role_ref">
+  Pick<Role, "name" | "aliases" | "is_system" | "compass_role_ref" | "family_ref">
 > & { lane_order?: number };
 
 export interface Source {

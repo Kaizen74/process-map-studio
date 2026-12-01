@@ -93,6 +93,8 @@ class Engagement(Row):
     # No foreign key: roles already point at engagements (no cycle); the role check guards it.
     process_owner_role_id: Mapped[str | None] = mapped_column(ID, nullable=True)
     process_owner_other: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # 0031 (DECISIONS 121): a draft makes no lane from a phrase; Eric maps unknown phrases once.
+    lanes_from_list: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class Source(Row):
@@ -294,6 +296,24 @@ class Role(Row):
     lane_order: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # DECISIONS 113 (0026): the Capability Compass role this lane is (RL-014), from the hand-off.
     compass_role_ref: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # DECISIONS 121 (0031): the Org Modeling role family this lane is (RF-03), in every unit.
+    family_ref: Mapped[str | None] = mapped_column(String(16), nullable=True)
+
+
+class RolePhrase(Row):
+    """A phrase a source uses for a role that isn't on the role list (0031; DECISIONS 121):
+    mapped once by Eric to a lane (and kept as its alias), or dismissed. `step_keys`: the steps
+    of draft `version_id` that waited for it."""
+
+    __tablename__ = "role_phrases"
+    __table_args__ = (UniqueConstraint("engagement_id", "phrase_key", name="uq_role_phrases_key"),)
+    engagement_id: Mapped[str] = fk("engagements.id")
+    phrase: Mapped[str] = mapped_column(Text)
+    phrase_key: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16))
+    role_id: Mapped[str | None] = opt_fk("roles.id")
+    version_id: Mapped[str | None] = mapped_column(ID, nullable=True)
+    step_keys: Mapped[list[str]] = mapped_column(JSON, default=list)
 
 
 # --- Versions and the map ------------------------------------------------------------------

@@ -284,6 +284,12 @@ A typical engagement, start to finish (each step has its own section above):
 9. After the SME session, **Reopen as new draft** on **Published**, make the changes and publish the next version.
 
 ## What changed recently
+- 2026-12-01: **A role list per unit** (R1d), on Setup:
+  - Each lane on **Roles and lanes** has a **Role family** box: type its Org Modeling code (for example RF-03), so the same code is the same lane in every unit.
+  - Or, on the new **Role list** card, click **Import role families from Org Modeling…** and choose the unit's return file from Org Modeling. Tick the families that are this unit's lanes and click **Import**. Lanes named like a family are linked to it; the others are added.
+  - **Lanes from this list only** (switched on by the import) stops a draft adding lanes from whatever words a document uses. A step whose role isn't on the list waits under **To place** on Review.
+  - The words the sources used appear under **Words to map to a lane**. Choose the lane and click **Map** once: later drafts understand those words, and the waiting steps move into the lane. **Not a role: dismiss** stops listing them.
+  - A unit started from this one keeps the family codes and the switch.
 - 2026-12-01: **Claude proposes the common steps** (R1c), on Setup:
   - Under a stage that isn't locked, click **Ask Claude to propose steps…**.
   - Tick one to three documents (for example two or three units' SOPs, uploaded to this engagement). Claude reads only the sections you marked Read on Sources, and only those linked to this stage when there are any.

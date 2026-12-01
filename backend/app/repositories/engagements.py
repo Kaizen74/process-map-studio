@@ -261,6 +261,7 @@ def _role_view(row: Role) -> RoleView:
         is_system=row.is_system,
         lane_order=row.lane_order,
         compass_role_ref=row.compass_role_ref,
+        family_ref=row.family_ref,
     )
 
 
@@ -292,7 +293,12 @@ def role_name_taken(
 
 
 def create_role(
-    session: Session, engagement_id: str, name: str, aliases: list[str], is_system: bool
+    session: Session,
+    engagement_id: str,
+    name: str,
+    aliases: list[str],
+    is_system: bool,
+    family_ref: str | None = None,
 ) -> RoleView:
     count = len(_roles(session, engagement_id))
     row = Role(
@@ -301,6 +307,7 @@ def create_role(
         aliases=aliases,
         is_system=is_system,
         lane_order=count + 1,
+        family_ref=family_ref,
     )
     session.add(row)
     session.flush()
@@ -311,7 +318,7 @@ def update_role(session: Session, role_id: str, fields: dict[str, Any]) -> RoleV
     row = session.get(Role, role_id)
     if row is None:
         return None
-    for name in ("name", "aliases", "is_system", "compass_role_ref"):
+    for name in ("name", "aliases", "is_system", "compass_role_ref", "family_ref"):
         if name in fields:
             setattr(row, name, fields[name])
     if "lane_order" in fields:

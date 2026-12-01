@@ -8,6 +8,7 @@ import { AnotherCountryCard } from "./AnotherCountryCard";
 import { AnotherFlowCard } from "./AnotherFlowCard";
 import { CompassCard } from "./CompassCard";
 import { TestingCard } from "./TestingCard";
+import { RoleListCard } from "./RoleListCard";
 import { RolesCard } from "./RolesCard";
 import { ConventionsCard } from "./ConventionsCard";
 import { ProcessOwnerCard } from "./ProcessOwnerCard";
@@ -67,6 +68,7 @@ export function SetupScreen() {
             </div>
           </Card>
         )}
+        {roles.data && <RoleListCard engagementId={engagementId} roles={roles.data} />}
         {engagement.data && roles.data && (
           <ProcessOwnerCard
             key={`owner-${engagement.data.process_owner_role_id ?? ""}-${engagement.data.process_owner_other ?? ""}`}

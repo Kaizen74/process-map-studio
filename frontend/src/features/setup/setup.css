@@ -340,3 +340,46 @@
   flex-direction: column;
   gap: var(--space-4);
 }
+
+/* A role list per unit (PRD §3.21, R1d). */
+.unit-roles,
+.unit-roles__phrases,
+.unit-roles__families {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+}
+.unit-roles__families {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.unit-roles__title {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+}
+.unit-roles__items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+.unit-roles__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding-bottom: var(--space-8);
+  border-bottom: var(--line-hairline) solid var(--border-soft);
+}
+.unit-roles__phrase {
+  color: var(--ink);
+}
+.role-row__family {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-8);
+}

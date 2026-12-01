@@ -251,6 +251,8 @@ class RolePatch(BaseModel):
     lane_order: int | None = None
     # DECISIONS 113: one of the hand-off's role refs (RL-014), or null to unlink.
     compass_role_ref: str | None = None
+    # DECISIONS 121: the Org Modeling role family (RF-03), or null to unlink.
+    family_ref: str | None = None
 
 
 class RoleView(BaseModel):
@@ -261,6 +263,7 @@ class RoleView(BaseModel):
     is_system: bool
     lane_order: int | None
     compass_role_ref: str | None = None
+    family_ref: str | None = None
 
 
 class RoleUses(BaseModel):

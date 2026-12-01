@@ -6,6 +6,7 @@ is the owner name from Settings.
 
 from __future__ import annotations
 
+import re
 import shutil
 from collections.abc import Callable
 from typing import Any
@@ -466,6 +467,26 @@ def create_role(
     return _in_session(sessions, work)
 
 
+FAMILY_REF = re.compile(r"^RF-\d{1,3}$")
+BAD_FAMILY = "Type a role family code such as RF-03, or leave it empty."
+
+
+def family_ref_check(
+    session: Session, engagement_id: str, role_id: str | None, ref: str | None
+) -> Result[str | None]:
+    """DECISIONS 121: a role family code (RF-03) on at most one lane of the engagement."""
+    if ref is None or not ref.strip():
+        return Ok(None)
+    code = ref.strip().upper()
+    if not FAMILY_REF.match(code):
+        return _invalid("family_ref", BAD_FAMILY)
+    other = next((r for r in repo.list_roles(session, engagement_id)
+                  if r.family_ref == code and r.id != role_id), None)  # fmt: skip
+    if other is not None:
+        return _invalid("family_ref", f"Another lane already is {code} ({other.name}).")
+    return Ok(code)
+
+
 def update_role(
     config: AppConfig, sessions: Sessions, role_id: str, data: RolePatch
 ) -> Result[RoleView]:
@@ -503,6 +524,12 @@ def update_role(
             if ref is not None and ref not in offered:
                 return _invalid("compass_role_ref", NOT_A_COMPASS_ROLE)
             fields["compass_role_ref"] = ref
+        if "family_ref" in sent:
+            match family_ref_check(session, before.engagement_id, role_id, sent["family_ref"]):
+                case Err() as err:
+                    return err
+                case Ok(value=family):
+                    fields["family_ref"] = family
         if "name" in fields and repo.role_name_taken(
             session, before.engagement_id, fields["name"], exclude_id=role_id
         ):
