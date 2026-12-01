@@ -12,7 +12,8 @@ Process Map Studio is a local app for Eric (non-technical owner) that turns SME 
 - **R1b is built** (DECISIONS 119): each document's outline on Sources (sections, pages, flowcharts flagged, suggestions by fixed rules); Eric marks each section Read, Reference only or Leave out and may link it to a stage; a draft then reads only the sections marked Read and the estimate counts only those. Migration 0029.
 - **R1c is built** (DECISIONS 120): on Setup, Claude proposes a stage's common steps from one to three documents' sections marked Read, each step with checked quotes; a milestone checklist is reported as mentioned or not; Eric ticks the steps to add. New locked instruction file `SP_propose` v1; migration 0030. Open for Eric: a live run with his key on two or three real SOPs.
 - **R1d is built** (DECISIONS 121): lanes carry their Org Modeling role family (RF-nn), typed or imported from the unit's return file; "Lanes from this list only" stops drafts adding lanes from phrases; each unknown phrase is mapped once on Setup (kept as the lane's other name, waiting steps placed). Migration 0031. **R1 is complete.**
-- **Next: R2** (fit to spine): passages of the ticked sections fitted to the locked common steps with a reading model, candidates, review by exception, verification by risk, enforced caps. To be detailed in the PRD before it is built.
+- R1 is tagged `release-r1`.
+- **Next: R2** (fit to spine). Design written for Eric's approval: `docs/design/R2_fit_to_spine.md` (decisions E1–E7). Nothing of R2 is built until he approves; then R2a (reading model, routing, caching) first.
 - Change requests for the other apps, all optional: `docs/sibling_change_requests/`.
 - Flagged to Eric: `org_structure_PAX.csv` is in two public sibling repositories.
 
