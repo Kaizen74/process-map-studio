@@ -284,6 +284,58 @@ What a **published** version found, in the `compass-return` 1.0 shape the other 
 
 Used by: Exports → Capability Compass return file card (shown only for an engagement from a hand-off); Interview → guide editor.
 
+## Stages and common steps (PRD §3.21, R1a; DECISIONS 118)
+
+An engagement maps one value stream in one unit. Its **stages** (L2) each hold a **common step list** (the spine, L3): 8 to 15 steps, the same in every unit. Until a stage is locked its steps can be added, renamed, retyped, reordered and removed. **Lock** gives each step its `S-nn` code, in order, from the engagement's code register (the same register as the map's steps, so a code is never given twice). After the lock a step can be renamed or have its milestone changed, and steps can be added: for every unit (`local: false`) or only this unit (`local: true`, shown "only in <unit>"). Nothing locked is removed, retyped, reordered or recoded. A stage is never unlocked.
+
+### GET /api/engagements/{id}/spine
+Response `200`:
+```json
+{"stages": [{"id": "…", "name": "Accept & Secure", "order": 1, "starts_when": "Cargo arrives at the terminal",
+             "ends_when": "Accepted, ready for carriage", "locked_at": null,
+             "steps": [{"id": "…", "code": null, "name": "Book truck-dock slot", "kind": "activity",
+                        "order": 1, "milestone": "", "local_to": ""}]}],
+ "max_steps": 15, "codes_from": 1}
+```
+- `codes_from`: the number the next code will take (a draft made before the spine may already hold S-01 to S-126; then the common steps start at S-127).
+- Errors: `404`.
+
+### POST /api/engagements/{id}/stages · PATCH /api/stages/{sid} · DELETE /api/stages/{sid}
+- **POST** body: `{"name": "Accept & Secure", "starts_when": "…"?, "ends_when": "…"?}`. Returns `201` and the spine (as GET).
+- **PATCH** takes any of `name`, `starts_when`, `ends_when`, and `order` (1 = first; the others move along), and returns the spine.
+- **DELETE** returns the spine. It is allowed only for a stage not yet locked.
+- Names are 1–80 characters and unique in the engagement; "starts when" and "ends when" are at most 200 characters; at most 12 stages.
+- A name on the list of names to hide is refused: "Name the work, not the person."
+- Errors:
+  - `404` "That stage doesn't exist.";
+  - `409 CONFLICT` "This stage is locked: its steps' codes may already be in other units and apps.";
+  - `422` with `field`: "Type the stage's name." · "There is already a stage called Accept & Secure." · "An engagement holds at most 12 stages." · "Keep it under 200 characters.".
+- Audit: "Added stage", "Edited stage", "Removed stage".
+
+### POST /api/stages/{sid}/steps · PATCH /api/spine-steps/{stid} · DELETE /api/spine-steps/{stid}
+- **POST** body: `{"name": "…", "kind": "activity"|"decision"|"approval", "milestone": ""?, "after_id": "…"?, "local": false?}`. `after_id` places the step after that step (default: at the end). Returns `201` and the spine.
+  - Before the lock, `local` must be false.
+  - After the lock the new step gets its code at once, placed last.
+- **PATCH** takes any of `name`, `kind`, `milestone` and `order`, and returns the spine. After the lock, only `name` and `milestone`.
+- **DELETE** returns the spine. Allowed before the lock only.
+- Names are 1–120 characters; a milestone is at most 40 characters; at most 15 steps in a stage (DECISIONS 116 D4).
+- Errors:
+  - `404` "That step doesn't exist.";
+  - `409 CONFLICT` "This step is locked: only its name and milestone can change." · "Lock the stage first: a step for one unit only is added after the common list is agreed.";
+  - `422` with `field`: "Type the step's name." · "Choose activity, decision or approval." · "A stage holds at most 15 steps: fold the rest into a step's checks, or split the stage." · "Name the work, not the person.".
+- Audit: "Added common step", "Edited common step", "Removed common step".
+
+### POST /api/stages/{sid}/lock
+Gives the codes and locks the stage. Returns the spine.
+- Errors:
+  - `409 CONFLICT` "This stage is already locked.";
+  - `422` "A stage needs at least 2 steps before it is locked." (`field: steps`).
+- Audit "Locked stage" with the codes.
+
+### Copying to another unit
+`POST /api/engagements/{id}/another-country` now also works when the engagement has a **locked stage**, even before anything is published (previously a published version was required). It copies every stage with its steps, their codes (claimed in the new engagement's register, so the same step has the same `S-nn` in both) and `local_to` as they are. Stages not yet locked are copied unlocked, without codes.
+- The 409 for an engagement with neither becomes: "Publish a version of this engagement, or lock a stage's common steps, first: another unit starts from either."
+
 ## Comparing countries (PRD §3.19; Eric's brief 2026-11-13; DECISIONS 98)
 
 Optional. Nothing here is needed to use the app on its own.

@@ -284,6 +284,12 @@ A typical engagement, start to finish (each step has its own section above):
 9. After the SME session, **Reopen as new draft** on **Published**, make the changes and publish the next version.
 
 ## What changed recently
+- 2026-12-01: **Stages and common steps** (R1a), on Setup:
+  - Add the **stages** of the value stream (for example Accept & Secure, Build & Load), each with when it starts and ends.
+  - Under each stage, list its **common steps**: the same short list (at most 15) every unit is mapped on.
+  - Once the list is agreed, click **Lock the common steps…**. Each step gets its code (S-01, S-02 …), which never changes and travels to the other units and apps. After the lock you can rename a step or add a new one at the end, but not remove or reorder them.
+  - After the lock, a step only one unit does can be added with **Only in** ticked.
+  - **The same process in another unit** now works as soon as one stage is locked: the new unit starts with the same stages, steps and codes.
 - 2026-12-01: **A map you can move around** (R0):
   - The map now sits in a frame that **scrolls both ways**.
   - **Fit width**, **Whole map** and **100%** sit above it, with **−** and **+** to zoom in steps; the level shows between them. Click the map frame, then use the arrow keys to scroll and + or − to zoom.

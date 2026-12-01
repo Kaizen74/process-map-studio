@@ -155,6 +155,33 @@ class OwnerProbe(Row):
     about: Mapped[str] = mapped_column(Text, default="")
 
 
+class ValueStreamStage(Row):
+    """A stage of the engagement's value stream (0028; DECISIONS 118): L2, in order. Once
+    `locked_at` is set its common steps have codes and are never removed or recoded."""
+
+    __tablename__ = "value_stream_stages"
+    engagement_id: Mapped[str] = fk("engagements.id")
+    name: Mapped[str] = mapped_column(Text)
+    sort_order: Mapped[int] = mapped_column(Integer)
+    starts_when: Mapped[str] = mapped_column(Text, default="")
+    ends_when: Mapped[str] = mapped_column(Text, default="")
+    locked_at: Mapped[str | None] = mapped_column(String(32), nullable=True)
+
+
+class SpineStep(Row):
+    """A common step of a stage (0028; DECISIONS 118): L3, in order; `code` (S-nn) from the
+    engagement's code register at the lock; `local_to` names the one unit it belongs to."""
+
+    __tablename__ = "spine_steps"
+    stage_id: Mapped[str] = fk("value_stream_stages.id")
+    name: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(String(16))
+    sort_order: Mapped[int] = mapped_column(Integer)
+    milestone: Mapped[str] = mapped_column(Text, default="")
+    local_to: Mapped[str] = mapped_column(Text, default="")
+    code: Mapped[str | None] = mapped_column(String(16), nullable=True)
+
+
 class TestingItem(Row):
     """What we are testing (0020): a design principle from the hand-off or a hypothesis Eric
     added, with the verdict he sets and the step or discrepancy codes behind it."""

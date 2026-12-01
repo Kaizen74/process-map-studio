@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.actions import spine
 from app.actions.engagements import (
     ENGAGEMENT_MISSING,
     REFERENCE_FIELDS,
@@ -26,7 +27,8 @@ from app.services import compass as compass_service
 Sessions = sessionmaker[Session]
 
 NOT_PUBLISHED = (
-    "Publish a version of this engagement first: another unit starts from a published map."
+    "Publish a version of this engagement, or lock a stage's common steps, first: another unit "
+    "starts from either."
 )
 NO_COUNTRY = "Type the unit this map will cover (a country, station, asset or business unit)."
 SAME_COUNTRY = "This engagement already covers {country}."
@@ -47,7 +49,10 @@ def another_country(
         first = repo.get(session, engagement_id)
         if first is None:
             return Err(ErrorKind.NOT_FOUND, ENGAGEMENT_MISSING)
-        if versions_repo.latest_published(session, engagement_id) is None:
+        # DECISIONS 118: a locked stage is enough; the new unit starts from the common steps.
+        if versions_repo.latest_published(session, engagement_id) is None and not (
+            spine.has_locked_stage(session, engagement_id)
+        ):
             return Err(ErrorKind.CONFLICT, NOT_PUBLISHED)
         if first.country and first.country.casefold() == country.casefold():
             return _invalid("country", SAME_COUNTRY.format(country=first.country))
@@ -69,11 +74,13 @@ def another_country(
         view = repo.create(session, fields, None, engagement_id)
         for lane in lanes:
             repo.create_role(session, view.id, lane, [], False)
+        steps = spine.copy_spine(session, engagement_id, view.id)
         audit.record(session, actor=actor_name(config),
                      action="Started this process in another country", target_type="engagement",
                      target_id=view.id, engagement_id=view.id,
                      after={**fields, "reference_engagement_id": engagement_id,
-                            "from_engagement": first.name, "roles": len(lanes)})  # fmt: skip
+                            "from_engagement": first.name, "roles": len(lanes),
+                            "common_steps": steps})  # fmt: skip
         created = repo.get(session, view.id)
     assert created is not None
     return Ok(created)

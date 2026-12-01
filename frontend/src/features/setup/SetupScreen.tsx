@@ -12,6 +12,7 @@ import { RolesCard } from "./RolesCard";
 import { ConventionsCard } from "./ConventionsCard";
 import { ProcessOwnerCard } from "./ProcessOwnerCard";
 import { ScopeCard } from "./ScopeCard";
+import { SpineCard } from "./SpineCard";
 import "./setup.css";
 
 /** Setup (PRD §5.4): mapping conventions, process scope, roles and lanes, another flow, what we
@@ -43,6 +44,7 @@ export function SetupScreen() {
             </div>
           </Card>
         )}
+        {engagement.data && <SpineCard engagement={engagement.data} />}
         {roles.isError ? (
           <ErrorState
             title="The roles couldn't be loaded"

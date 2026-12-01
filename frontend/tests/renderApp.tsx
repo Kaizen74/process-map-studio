@@ -16,6 +16,8 @@ export type Handler = (body: unknown, url: string) => FakeResponse;
 /** Steps and versions have no pictures unless a test gives them some (phase P8). */
 // An engagement made without a hand-off has nothing to test (DECISIONS 95).
 const NO_TESTING = /^GET \/api\/engagements\/[^/]+\/testing$/;
+// An engagement has no stages until a test gives it some (R1a; DECISIONS 118).
+const NO_SPINE = /^GET \/api\/engagements\/[^/]+\/spine$/;
 const NO_PICTURES = /^GET \/api\/(elements|versions)\/[^/]+\/images$/;
 // A draft's Review asks what is left before publishing (2026-10-28): the sample's, from the backend.
 const NEXT_STEPS = /^GET \/api\/versions\/[^/]+\/next-steps$/;
@@ -116,7 +118,9 @@ export function fakeApi(routes: Record<string, Handler>) {
       ? handler(body, url)
       : NO_PICTURES.test(key) || NO_TESTING.test(key)
         ? { body: [] }
-        : NEXT_STEPS.test(key)
+        : NO_SPINE.test(key)
+          ? { body: { stages: [], max_steps: 15, codes_from: 1 } }
+          : NEXT_STEPS.test(key)
           ? { body: SAMPLE.next_steps }
           : OUTSIDE_FLOW.test(key)
             ? { body: { items: [], questions: [], total: 0 } }

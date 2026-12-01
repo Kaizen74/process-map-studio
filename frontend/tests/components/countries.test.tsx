@@ -188,8 +188,11 @@ describe("Map this process in another unit", () => {
   it("explains what is missing before a version is published", async () => {
     setup(false);
     renderApp("/engagements/e1/setup");
+    // R1a (DECISIONS 118): a stage with locked common steps is the other way to start.
     expect(
-      await screen.findByText("Publish a version of this map first: another unit starts from a published map."),
+      await screen.findByText(
+        "Publish a version of this map, or lock a stage's common steps, first: another unit starts from a published map or from agreed common steps.",
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Map this process in another unit…" })).toBeNull();
   });

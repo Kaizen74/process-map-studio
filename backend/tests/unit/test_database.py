@@ -38,6 +38,9 @@ PRD_TABLES = {
     "country_differences",
     # Eric's own suggested probes (migration 0025, DECISIONS 113).
     "owner_probes",
+    # Stages and common steps (migration 0028, DECISIONS 118).
+    "value_stream_stages",
+    "spine_steps",
 }  # fmt: skip
 # Tables added after 0001 that the PRD table doesn't list (see DECISIONS.md).
 # 0004: the sources each draft was made from; 0008: the leadership view's decision lines.
@@ -577,3 +580,18 @@ def test_downgrade_of_0027_removes_only_the_removed_sources(migrated: Path) -> N
     assert before - columns() == {"removed_sources"}
     db.upgrade(migrated)
     assert "removed_sources" in columns()
+
+
+def test_downgrade_of_0028_removes_only_the_stages_and_common_steps(migrated: Path) -> None:
+    def tables() -> set[str]:
+        engine = db.make_engine(migrated)
+        found = set(inspect(engine).get_table_names())
+        engine.dispose()
+        return found
+
+    db.downgrade(migrated, "0028")
+    before = tables()
+    db.downgrade(migrated, "0027")
+    assert before - tables() == {"value_stream_stages", "spine_steps"}
+    db.upgrade(migrated)
+    assert {"value_stream_stages", "spine_steps"} <= tables()

@@ -409,7 +409,17 @@ def test_graph_layout_and_lint_endpoints(client: TestClient) -> None:
     layout = client.get(f"/api/versions/{job['target_id']}/layout")
     assert layout.status_code == 200
     drawn = layout.json()
-    assert set(drawn) == {"view", "canvas", "lanes", "phases", "nodes", "edges"}  # V1: + view
+    # V1: + view; R0 (DECISIONS 117): + folded, unplaced
+    assert set(drawn) == {
+        "view",
+        "canvas",
+        "lanes",
+        "phases",
+        "nodes",
+        "edges",
+        "folded",
+        "unplaced",
+    }
     assert [n["id"] for n in drawn["nodes"]] == [e["id"] for e in body["elements"]]
     # The one map draws both views' steps, so it leaves out the line the translation added for a
     # single view (As done: Draft → Special loads); the lines stitched across the interviews
