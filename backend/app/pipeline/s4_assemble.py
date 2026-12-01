@@ -46,6 +46,7 @@ from app.domain.graph import (
 )
 from app.domain.models import AiCallRecord, ClaimRecord, NameReplacement, RoleView, StanceFact
 from app.domain.result import Err, ErrorKind, Ok, Result
+from app.pipeline import s2_fit
 from app.pipeline.context import (
     AiContext,
     ai_failure,
@@ -112,6 +113,9 @@ class S4Tally:
     steps_without_details: list[str] = field(default_factory=list)
 
 
+ORDER_FIXED = '<order fixed="yes"/>'  # spine mode: keep the common steps' order (DECISIONS 125)
+
+
 def render(
     trigger: str,
     end_point: str,
@@ -172,11 +176,15 @@ def blocks_for(
     linked: dict[str, list[str]],
     conventions: str = "",
     part: list[str] | None = None,
+    fixed_order: bool = False,
 ) -> list[dict[str, object]]:
     """The data sent; Eric's mapping conventions first when he changed them (C7a). `part`
-    (DECISIONS 115): `[]` asks for the structure part, a list of step IDs for their details."""
+    (DECISIONS 115): `[]` asks for the structure part, a list of step IDs for their details.
+    `fixed_order` (spine mode, DECISIONS 125): the steps are the locked common steps in order."""
     only = set(part) if part else None
     text = render(trigger, end_point, roles, steps, refs, linked, only)
+    if fixed_order:
+        text = ORDER_FIXED + "\n" + text
     if part is not None:
         tag = (
             f'<part name="details" steps="{" ".join(part)}"/>'
@@ -384,6 +392,7 @@ def assemble(
         roles = engagements_repo.list_roles(session, version.engagement_id)
         groups = role_groups(session, version.engagement_id)
         terms = redaction.name_replacements(session, version.engagement_id)
+        fixed = s2_fit.in_spine_mode(session, version.engagement_id)
     trigger = redaction.hide(engagement.trigger, terms)
     end_point = redaction.hide(engagement.end_point, terms)
     if not steps:
@@ -409,7 +418,9 @@ def assemble(
             stage_id=STAGE_ID,
             prompt_version=prompt.version,
             system=prompt.text,
-            blocks=blocks_for(trigger, end_point, roles, steps, refs, linked, conventions, part),
+            blocks=blocks_for(
+                trigger, end_point, roles, steps, refs, linked, conventions, part, fixed
+            ),
             output_model=model,
             model=ctx.model,
             repair_prompt=repair.text,

@@ -17,6 +17,9 @@ from app.services import sensemaking, signal
 from app.services.grounding import scan_redaction_terms
 from app.services.lint import MAX_LANES, MAX_STEPS
 
+MAX_STAGE_LANES = 6  # spine mode (R2c, DECISIONS 125): per stage, enforced
+MAX_STAGES, MIN_STAGES = 7, 3  # the overview's boxes (L2)
+
 SIGNAL_WARNING = signal.QUALITY_WARNING
 
 EVIDENCED = {Provenance.OBSERVED.value, Provenance.INFERRED.value}
@@ -79,6 +82,34 @@ def _separated(text: str, markers: list[str], section_three: str) -> bool:
         return False
     before = text.split(section_three)[0]
     return not any(m in before for m in RECOMMENDATION_MARKERS)
+
+
+def stage_limits(
+    phases: list[tuple[str, str]],
+    steps: list[tuple[str | None, str | None]],
+    stage_names: list[str],
+) -> list[str]:
+    """Spine mode (R2c, DECISIONS 125): what breaks the hard limits, in plain words: more than 6
+    lanes in a stage (its steps' lanes; phases are the stages), or more than 7 stages."""
+    by_phase = dict(phases)
+    lanes_in: dict[str, set[str]] = {name: set() for name in stage_names}
+    for phase_id, lane in steps:
+        stage = by_phase.get(phase_id or "")
+        if stage in lanes_in and lane:
+            lanes_in[stage].add(lane)
+    crowded = [f"{name} ({len(ids)} lanes)" for name, ids in lanes_in.items()
+               if len(ids) > MAX_STAGE_LANES]  # fmt: skip
+    problems = []
+    if crowded:
+        problems.append(
+            f"At most {MAX_STAGE_LANES} lanes in a stage: {', '.join(crowded)}. Merge lanes, or "
+            "split the stage."
+        )
+    if len(stage_names) > MAX_STAGES:
+        problems.append(
+            f"{len(stage_names)} stages: at most {MAX_STAGES} in the overview. Merge stages."
+        )
+    return problems
 
 
 def build_quality_card(inp: QualityInput) -> QualityCard:
@@ -276,7 +307,46 @@ def build_quality_card(inp: QualityInput) -> QualityCard:
             )
         )
 
+    stage_warning = ""
+    if inp.stage_names is not None:
+        # Q13 stage limits (spine mode, R2c, DECISIONS 125): hard, unlike Q10 (constraint 18).
+        problems = stage_limits(
+            [(p.id, p.name) for p in graph.phases],
+            [(e.phase_id, e.lane_role_id) for e in steps],
+            inp.stage_names,
+        )
+        checks.append(
+            _check(
+                "Q13",
+                "Stage limits",
+                bool(problems),
+                f"{md.plural(len(inp.stage_names), 'stage')}, none with more than "
+                f"{MAX_STAGE_LANES} lanes.",
+                " ".join(problems),
+            )
+        )
+        if len(inp.stage_names) < MIN_STAGES:
+            stage_warning = (
+                f"Only {md.plural(len(inp.stage_names), 'stage')} locked: an overview reads best "
+                f"with {MIN_STAGES} to {MAX_STAGES}."
+            )
+        # Q14 what the independent check covered (information, never a blocker).
+        if inp.checked_by_risk is None:
+            detail = "The independent verifier is off in Settings: no step was checked twice."
+        else:
+            chosen = set(inp.checked_by_risk)
+            risky = [e for e in steps if e.kind in ("decision", "approval")]
+            others = [e for e in steps if e.kind not in ("decision", "approval")]
+            sampled = sum(1 for e in others if e.stable_key in chosen)
+            detail = (
+                f"Independently checked: every decision and approval ({len(risky)}), and "
+                f"{sampled} of {len(others)} other steps (a fixed 10% sample)."
+            )
+        checks.append(_check("Q14", "Checked by risk", False, detail, detail, hard=False))
+
     warnings = [w.message for w in inp.lint.warnings]
+    if stage_warning:
+        warnings.append(stage_warning)
     strength = signal.signal_strength(inp.source_kinds)
     if strength is not None and (warning := signal.quality_warning(strength)) is not None:
         warnings.append(warning)  # a warning, never a blocker (P12)

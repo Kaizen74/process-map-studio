@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.actions import exceptions as exceptions_action
 from app.actions import lenses, redaction, system_trace
 from app.actions import questions as questions_action
+from app.actions import settings as settings_action
 from app.actions import versions as versions_action
 from app.actions.engagements import actor_name
 from app.config import DESIGN_TOKENS_FILE, FONTS_DIR, AppConfig
@@ -37,6 +38,7 @@ from app.domain.exports import (
 from app.domain.graph import Graph
 from app.domain.quality import QualityCard, QualityInput
 from app.domain.result import Err, ErrorKind, Ok, Result
+from app.pipeline import s2_fit, s3b_verify
 from app.repositories import causes as causes_repo
 from app.repositories import claims as claims_repo
 from app.repositories import elements as map_repo
@@ -274,6 +276,11 @@ def _card_for(config: AppConfig, session: Session, version_id: str) -> QualityCa
     )
     traced = system_trace.traced_steps(session, version_id)
     chosen = {r.id: r.disposition for r in map_repo.elements(session, version_id) if r.disposition}
+    stages = s2_fit.locked_stages(session, version.engagement_id)
+    checked: list[str] | None = None
+    if stages and settings_action.switched_on(config, "VERIFIER_ENABLED"):
+        kinds = [(e.kind, e.stable_key) for e in graph.elements]
+        checked = sorted(s3b_verify.checked_by_risk(version.engagement_id, kinds))
     return quality.build_quality_card(
         QualityInput(
             graph=graph,
@@ -289,6 +296,8 @@ def _card_for(config: AppConfig, session: Session, version_id: str) -> QualityCa
                 t.term for t in redaction.name_replacements(session, version.engagement_id)
             ],
             source_kinds=[s.kind for s in data.sources],
+            stage_names=[s.name for s in stages] if stages else None,
+            checked_by_risk=checked,
         )
     )
 

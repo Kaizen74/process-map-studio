@@ -284,6 +284,10 @@ A typical engagement, start to finish (each step has its own section above):
 9. After the SME session, **Reopen as new draft** on **Published**, make the changes and publish the next version.
 
 ## What changed recently
+- 2026-12-01: **Drafts on common steps: order, checks and limits** (R2c):
+  - The map keeps your common steps in the order you agreed; Claude adds only the exits of decisions and approvals and the rework paths the sources describe.
+  - The independent check now looks at every decision and approval and a fixed tenth of the other steps, which costs less. The quality card's **Checked by risk** line says what was checked.
+  - The quality card's **Stage limits** check blocks publishing if a stage has more than 6 lanes or the value stream has more than 7 stages. A value stream now holds at most 7 stages on Setup.
 - 2026-12-01: **Drafts built on your common steps** (R2b):
   - Once a stage's common steps are locked (Setup), **Draft** builds the map from them: each step on the map is one of your common steps, with its name, kind and code, and each stage is a phase. Claude reads only the sections you marked Read and says which common step each fact belongs to; the lanes come from your role list only.
   - On **Review**, the **Common steps** panel says how many are on the map. A common step no source describes is listed under **No evidence yet**; it is drawn once a source describes it.

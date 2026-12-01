@@ -980,6 +980,7 @@ def s4_hash(sessions: Any, version_id: str) -> str:
     """The input hash of the S4 call for a version, exactly as the stage sends it."""
     from app.actions import redaction
     from app.db import session_scope
+    from app.pipeline import s2_fit
     from app.pipeline import s4_assemble as s4
     from app.pipeline.s2_canonicalise import claim_refs
     from app.pipeline.s3_calibrate import step_refs
@@ -999,6 +1000,7 @@ def s4_hash(sessions: Any, version_id: str) -> str:
             step_refs(session, version_id),
             claim_refs(session, version_id),
             elements.element_claims(session, version_id),
+            fixed_order=s2_fit.in_spine_mode(session, version.engagement_id),
         )
     return ai_service.input_hash(s4.STAGE_ID, blocks)
 

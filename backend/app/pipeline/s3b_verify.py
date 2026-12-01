@@ -10,6 +10,8 @@ fine). With the verifier switched off in Settings, every claim is `not_run` and 
 
 from __future__ import annotations
 
+import hashlib
+import math
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session, sessionmaker
@@ -21,7 +23,7 @@ from app.domain import ai_schemas
 from app.domain.enums import VerifierVerdict
 from app.domain.models import AiCallRecord, NameReplacement, PromptSegment
 from app.domain.result import Err, ErrorKind, Ok, Result
-from app.pipeline import s1_extract
+from app.pipeline import s1_extract, s2_fit
 from app.pipeline.context import AiContext, ai_failure, calls_in, format_failure, record_calls
 from app.pipeline.s3_calibrate import StepRef, step_refs
 from app.repositories import claims as claims_repo
@@ -87,6 +89,26 @@ def blocks_for(
     return [{"type": "text", "text": render(step, passages)}]
 
 
+RISK_KINDS = ("decision", "approval")  # always checked in spine mode (E6, DECISIONS 125)
+SAMPLE_SHARE = 0.10
+
+
+def _sample_key(engagement_id: str, stable_key: str) -> str:
+    return hashlib.sha256(f"{engagement_id}:{stable_key}".encode()).hexdigest()
+
+
+def checked_by_risk(engagement_id: str, steps: list[tuple[str, str]]) -> set[str]:
+    """Spine mode (E6, DECISIONS 125): the stable keys of the (kind, stable key) steps the
+    independent check covers: every decision and approval, and a fixed 10% of the others (at
+    least one). The sample is chosen by a hash of the engagement and the step's stable key, so a
+    refresh checks the same steps."""
+    risky = {key for kind, key in steps if kind in RISK_KINDS}
+    others = sorted((key for kind, key in steps if kind not in RISK_KINDS),
+                    key=lambda k: _sample_key(engagement_id, k))  # fmt: skip
+    take = math.ceil(len(others) * SAMPLE_SHARE)
+    return risky | set(others[:take])
+
+
 def verify(
     config: AppConfig,
     sessions: Sessions,
@@ -102,7 +124,22 @@ def verify(
             return Err(ErrorKind.NOT_FOUND, "That version doesn't exist.")
         steps = [s for s in step_refs(session, version_id) if s.claims]
         terms = redaction.name_replacements(session, version.engagement_id)
+        skipped: list[StepRef] = []
+        if s2_fit.in_spine_mode(session, version.engagement_id):
+            chosen = checked_by_risk(
+                version.engagement_id, [(s.element.kind, s.element.stable_key) for s in steps]
+            )
+            skipped = [s for s in steps if s.element.stable_key not in chosen]
+            steps = [s for s in steps if s.element.stable_key in chosen]
         passages = cited_passages(session, steps, terms)
+    if skipped:  # by risk: not checked, recorded as not run (never as supported)
+        with session_scope(sessions) as session:
+            for step in skipped:
+                for claim in step.claims:
+                    claims_repo.set_verdict(
+                        session, claim.claim_id, VerifierVerdict.NOT_RUN.value, "", reject=False
+                    )
+                    tally.not_run += 1
     if not ctx.verifier_enabled:
         with session_scope(sessions) as session:
             for step in steps:

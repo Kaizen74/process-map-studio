@@ -33,7 +33,7 @@ from app.services import grounding
 
 Sessions = sessionmaker[Session]
 
-MAX_STAGES = 12
+MAX_STAGES = 7  # R2c (E5, DECISIONS 125): the overview holds 3 to 7 stages; was 12 (R1a)
 MAX_STEPS = 15  # DECISIONS 116 D4: an L3 map holds at most 15 steps
 MIN_TO_LOCK = 2
 STAGE_NAME_LIMIT = 80
@@ -51,7 +51,7 @@ LOCAL_BEFORE_LOCK = (
     "Lock the stage first: a step for one unit only is added after the common list is agreed."
 )
 TOO_FEW = "A stage needs at least 2 steps before it is locked."
-TOO_MANY_STAGES = "An engagement holds at most 12 stages."
+TOO_MANY_STAGES = "An engagement holds at most 7 stages: merge stages."
 TOO_MANY_STEPS = (
     "A stage holds at most 15 steps: fold the rest into a step's checks, or split the stage."
 )
