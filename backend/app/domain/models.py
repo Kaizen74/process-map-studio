@@ -299,6 +299,9 @@ class ParsedDocument(BaseModel):
     # PDF pages with under 50 characters of text: sent to OCR (S0) from phase P3.
     ocr_pages: list[int] = []
     page_count: int | None = None
+    # PDF pages read box by box as a process-flow diagram (R1b, DECISIONS 119): the outline flags
+    # the section holding one as a flowchart.
+    diagram_pages: list[int] = []
     # Names and addresses from an email's headers (R11): added to the redaction terms on reading.
     hidden_names: list[str] = []
 
@@ -439,6 +442,8 @@ class SegmentView(BaseModel):
     question_id: str | None = None
     # Not cited, but a claim or question set aside as another flow's cites it (DECISIONS 94).
     other_flow: bool = False
+    # In a section Eric marked Reference only or Leave out: a draft doesn't read it (DECISIONS 119).
+    not_read: bool = False
 
 
 class SegmentPatch(BaseModel):

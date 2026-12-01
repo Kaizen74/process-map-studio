@@ -284,6 +284,13 @@ A typical engagement, start to finish (each step has its own section above):
 9. After the SME session, **Reopen as new draft** on **Published**, make the changes and publish the next version.
 
 ## What changed recently
+- 2026-12-01: **Choose what to read in a document** (R1b), on Sources:
+  - Open a document (an SOP, manual or job description) to see **What to read in this document**: its sections and appendices with their pages. Flowcharts are marked **Flowchart**.
+  - For each section choose **Read**, **Reference only** (lists and tables such as permit codes or charges) or **Leave out**. **Use the suggestions** fills them in for you to check.
+  - Click **Save what to read**. The next draft reads only the sections marked Read, so it is quicker and cheaper; the cost estimate on Draft drops to match.
+  - If you've added stages on Setup, you can link a section to its stage.
+  - Until you save, the whole document is read, as before. **Read the whole document** goes back to that.
+  - In the passages below, text from sections you didn't mark Read says **Not read**.
 - 2026-12-01: **Stages and common steps** (R1a), on Setup:
   - Add the **stages** of the value stream (for example Accept & Secure, Build & Load), each with when it starts and ends.
   - Under each stage, list its **common steps**: the same short list (at most 15) every unit is mapped on.

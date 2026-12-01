@@ -412,6 +412,8 @@ export interface Segment {
   question_id?: string | null;
   /** Not cited, but a claim or question set aside as another flow's cites it (DECISIONS 94). */
   other_flow?: boolean;
+  /** In a section marked Reference only or Leave out: a draft doesn't read it (DECISIONS 119). */
+  not_read?: boolean;
 }
 
 export interface SegmentPage {

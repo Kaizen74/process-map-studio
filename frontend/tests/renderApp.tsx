@@ -18,6 +18,13 @@ export type Handler = (body: unknown, url: string) => FakeResponse;
 const NO_TESTING = /^GET \/api\/engagements\/[^/]+\/testing$/;
 // An engagement has no stages until a test gives it some (R1a; DECISIONS 118).
 const NO_SPINE = /^GET \/api\/engagements\/[^/]+\/spine$/;
+// A document has no sections to choose unless a test gives it some (R1b; DECISIONS 119).
+const NO_OUTLINE = /^GET \/api\/sources\/[^/]+\/outline$/;
+const EMPTY_OUTLINE = {
+  chosen: false,
+  sections: [],
+  totals: { sections: 0, read: 0, reference: 0, out: 0, pages: 0, pages_read: 0, characters: 0, characters_read: 0 },
+};
 const NO_PICTURES = /^GET \/api\/(elements|versions)\/[^/]+\/images$/;
 // A draft's Review asks what is left before publishing (2026-10-28): the sample's, from the backend.
 const NEXT_STEPS = /^GET \/api\/versions\/[^/]+\/next-steps$/;
@@ -120,6 +127,8 @@ export function fakeApi(routes: Record<string, Handler>) {
         ? { body: [] }
         : NO_SPINE.test(key)
           ? { body: { stages: [], max_steps: 15, codes_from: 1 } }
+          : NO_OUTLINE.test(key)
+          ? { body: { source_id: key.split("/")[3], ...EMPTY_OUTLINE } }
           : NEXT_STEPS.test(key)
           ? { body: SAMPLE.next_steps }
           : OUTSIDE_FLOW.test(key)

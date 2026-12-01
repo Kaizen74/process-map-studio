@@ -146,6 +146,7 @@ def set_read_result(
     status: str,
     error: str = "",
     ocr_pages: list[int] | None = None,
+    diagram_pages: list[int] | None = None,
 ) -> None:
     """Record the outcome of reading the file."""
     row = session.get(Source, source_id)
@@ -154,6 +155,8 @@ def set_read_result(
     row.text_status = status
     row.error = error
     row.ocr_pages = list(ocr_pages or [])
+    if status == "ready":
+        row.diagram_pages = list(diagram_pages or [])
     session.flush()
 
 

@@ -336,6 +336,37 @@ Gives the codes and locks the stage. Returns the spine.
 `POST /api/engagements/{id}/another-country` now also works when the engagement has a **locked stage**, even before anything is published (previously a published version was required). It copies every stage with its steps, their codes (claimed in the new engagement's register, so the same step has the same `S-nn` in both) and `local_to` as they are. Stages not yet locked are copied unlocked, without codes.
 - The 409 for an engagement with neither becomes: "Publish a version of this engagement, or lock a stage's common steps, first: another unit starts from either."
 
+## What to read in a document (PRD §3.21, R1b; DECISIONS 119)
+
+A document (anything but an interview transcript) is shown as its **outline**: the passages grouped by the top-level section they were read under (DECISIONS 114), in reading order, with page ranges. Nothing here calls Claude. Eric marks each section **Read** (`include`), **Reference only** (`reference`: kept as L4 detail such as permit lists or charge tables, never read for steps) or **Leave out** (`out`), and may link a read section to a stage. Until he saves an outline, the whole document is read, as before. Once saved, the next draft or refresh reads only the sections marked Read (and any section not in the saved outline, so nothing new is lost), and the draft's cost estimate counts only those.
+
+### GET /api/sources/{sid}/outline
+Response `200`:
+```json
+{"source_id": "…", "chosen": false,
+ "sections": [{"key": "3f9c1a7e02bd", "title": "6. ONE STOP E-ACCEPTANCE", "kind": "section",
+               "page_from": 12, "page_to": 15, "passages": 31, "characters": 9120,
+               "flowchart": false, "suggested": "include", "use": "include", "stage_id": null}],
+ "totals": {"sections": 14, "read": 14, "reference": 0, "out": 0,
+            "pages": 119, "pages_read": 119, "characters": 210400, "characters_read": 210400}}
+```
+- `key`: a short ID of the section (12 characters, from its heading; stable when the file is read again). Never the heading itself, which may hold a name to hide.
+- `title`: the heading with names on the list of names to hide replaced; "Before the first section" for the text before the first heading.
+- `kind`: `front` (before the first heading), `section` (a numbered heading) or `appendix`.
+- `page_from`, `page_to`: null for a file without pages (Word, text).
+- `flowchart`: true when the section holds a process-flow page read box by box (PDFs read after this release), or its title names a flowchart, flow chart, process flow or workflow.
+- `suggested`: what the app suggests, by fixed rules on the title: `out` for the text before the first heading and for contents, revision or amendment records, abbreviations, definitions and glossaries; `reference` for lists, tables of charges or rates, permits, codes, forms, checklists, contacts and templates; `include` otherwise.
+- `use`: Eric's choice once saved; while `chosen` is false it equals `include` for every section (the whole document is read).
+- Errors: `404` "That source doesn't exist. It may have been deleted."; `409 CONFLICT` "An interview is read whole: choosing sections is for documents." · "This file hasn't been read yet."
+
+### PUT /api/sources/{sid}/outline
+Body: `{"sections": [{"key": "3f9c1a7e02bd", "use": "include", "stage_id": "…"?}]}`. Saves the choices and returns the outline (as GET). Sections left out of the body keep `include`. A stage is kept only on a section marked Read. `{"sections": []}` clears the choices: the whole document is read again (`chosen: false`).
+- Errors:
+  - `404` as GET; `409` as GET;
+  - `422` with `field`: "Choose Read, Reference only or Leave out." (`use`) · "That section isn't in this document any more. Reload the outline." (`key`) · "That stage isn't in this engagement." (`stage_id`) · "Mark at least one section Read, or clear the choices to read the whole document." (`sections`).
+- Audit: "Chose sections to read" with the counts.
+- Elsewhere: the draft's cost estimate (`GET /engagements/{id}/draft/estimate`) counts only the characters of sections read; passages in sections not read carry `not_read: true` and are left out of `coverage_pct`.
+
 ## Comparing countries (PRD §3.19; Eric's brief 2026-11-13; DECISIONS 98)
 
 Optional. Nothing here is needed to use the app on its own.
@@ -444,6 +475,7 @@ Response `200`:
 - `around=<segment_id>` (from P5): instead of `page`, return the page that holds this passage (the response's `page` says which). `404` "That passage isn't in this source." when it belongs to another source or doesn't exist.
 - **Coverage (G11, P9):** the *current map* is the engagement's draft, else its latest published version. A passage is `cited` when a verified claim of the current map cites it (the map's own claims, or the claims behind its steps, which a reopened draft keeps from the version it came from). `coverage_pct` = cited passages ÷ all passages except interviewer turns, as a percentage with one decimal; `null` when there is no current map or the map wasn't made from this source (for example a source added after the draft). Errors: `404`, `422` for a bad page.
 - **Other flow (2026-10-31, Eric; DECISIONS 94):** each passage also has `"other_flow": false` — `true` when the current map doesn't cite it but a claim or question of that map set aside as about another flow (`GET /versions/{vid}/outside-flow`) cites it. The response also has `"other_flow": n`, the number of such passages in the whole source (not just this page). Coverage is unchanged: these passages still count as not cited.
+- **Not read (2026-12-01, R1b; DECISIONS 119):** each passage also has `"not_read": false` — `true` when it sits in a section Eric marked Reference only or Leave out (`PUT /sources/{sid}/outline`), so a draft doesn't read it. Such passages are left out of `coverage_pct` (neither cited nor counted).
 Used by: Sources screen (full-width source viewer; correction editor with `raw=1`); Review detail panel (source viewer opened at a passage with `around`, P5).
 
 ### PATCH /api/segments/{segid} (correction editor, owner-only)

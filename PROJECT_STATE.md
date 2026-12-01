@@ -1,5 +1,5 @@
 # Project State
-*Last updated: 2026-12-01 (spine-first plan approved, R0 viewer, R1a stages and common steps: DECISIONS 116-118) — update after EVERY increment*
+*Last updated: 2026-12-01 (spine-first plan approved, R0 viewer, R1a stages and common steps, R1b what to read: DECISIONS 116-119) — update after EVERY increment*
 
 ## What this project is
 Process Map Studio is a local app for Eric (non-technical owner) that turns SME interview transcripts and process documents into an evidence-traceable current-state swimlane map. Claude drafts the map from the documents, every AI claim is checked against the sources before it can appear, and Eric reviews and publishes. The full specification is PRD_ProcessMapStudio.md (v1.12 drafted 2026-10-12 at Eric's request: Reality views P13 and a coherence review; v1.11 adopted 2026-10-05). Every phase, P0a to P13, is built against it; see Current status and DECISIONS.md).
@@ -9,7 +9,8 @@ Process Map Studio is a local app for Eric (non-technical owner) that turns SME 
 - Releases R0 to R4. **R0 (the map viewer) is built** (DECISIONS 117): scrolling both ways, zoom, minimap, folding and focusing phases, find a step, and the To place list.
 - Eric approved the new Review screenshots; they are the baselines.
 - **R1a is built** (DECISIONS 118): stages and common steps on Setup (at most 12 stages, 15 steps each), Lock gives `S-nn` codes from the engagement's code register, and another unit can start from a locked stage, copying the stages, steps and codes. Migration 0028.
-- **Next: R1b** (document outline and tick-to-include, flowcharts flagged), then R1c (Claude proposes the common steps), R1d (role list per unit: RF-nn families, Org Modeling import).
+- **R1b is built** (DECISIONS 119): each document's outline on Sources (sections, pages, flowcharts flagged, suggestions by fixed rules); Eric marks each section Read, Reference only or Leave out and may link it to a stage; a draft then reads only the sections marked Read and the estimate counts only those. Migration 0029.
+- **Next: R1c** (Claude proposes the common steps from 2–3 units' outlines and flowcharts, with quotes), then R1d (role list per unit: RF-nn families, Org Modeling import).
 - Change requests for the other apps, all optional: `docs/sibling_change_requests/`.
 - Flagged to Eric: `org_structure_PAX.csv` is in two public sibling repositories.
 

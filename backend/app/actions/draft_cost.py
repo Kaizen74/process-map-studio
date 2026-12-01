@@ -19,6 +19,7 @@ from app.domain.result import Err, ErrorKind, Ok, Result
 from app.repositories import ai_calls
 from app.repositories import elements as map_repo
 from app.repositories import engagements as engagements_repo
+from app.repositories import outline as outline_repo
 from app.repositories import sources as sources_repo
 from app.services import cost
 
@@ -61,7 +62,10 @@ def estimate(config: AppConfig, sessions: Sessions, engagement_id: str) -> Resul
         charter = SourceKind.POLICY_OR_CHARTER.value
         read = [s.id for s in sources_repo.list_for_engagement(session, engagement_id)
                 if s.text_status == "ready" and s.kind != charter]  # fmt: skip
-        characters = sources_repo.text_characters(session, read)
+        # Only the sections a draft reads, once Eric has chosen them (R1b, DECISIONS 119).
+        characters = sources_repo.text_characters(session, read) - outline_repo.skipped_characters(
+            session, read
+        )
         history = _history(session)
     model = values["ANTHROPIC_MODEL"]
     found = cost.estimate(characters, history, model, prices)

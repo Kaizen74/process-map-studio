@@ -15,7 +15,17 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Float, ForeignKey, Integer, String, Text, false
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    false,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 ID = String(36)
@@ -114,6 +124,8 @@ class Source(Row):
     error: Mapped[str] = mapped_column(Text, default="")
     # PDF pages with almost no text, to be read by OCR (S0) from phase P3.
     ocr_pages: Mapped[list[int]] = mapped_column(JSON, default=list)
+    # 0029 (DECISIONS 119): pages read box by box as a process-flow diagram; null if read before.
+    diagram_pages: Mapped[list[int] | None] = mapped_column(JSON, nullable=True)
 
 
 class SourceSegment(Row):
@@ -180,6 +192,21 @@ class SpineStep(Row):
     milestone: Mapped[str] = mapped_column(Text, default="")
     local_to: Mapped[str] = mapped_column(Text, default="")
     code: Mapped[str | None] = mapped_column(String(16), nullable=True)
+
+
+class SectionChoice(Row):
+    """What to read in a document (0029; DECISIONS 119): Eric's choice for one top-level section
+    (include, reference or out) and the stage a read section belongs to. No row for a source
+    means the whole document is read."""
+
+    __tablename__ = "section_choices"
+    __table_args__ = (
+        UniqueConstraint("source_id", "section_key", name="uq_section_choices_source_key"),
+    )
+    source_id: Mapped[str] = fk("sources.id")
+    section_key: Mapped[str] = mapped_column(Text)
+    use: Mapped[str] = mapped_column(String(16))
+    stage_id: Mapped[str | None] = opt_fk("value_stream_stages.id")
 
 
 class TestingItem(Row):

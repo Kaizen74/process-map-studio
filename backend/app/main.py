@@ -34,6 +34,7 @@ from app.routers import (
     interview,
     jobs,
     leadership,
+    outline,
     publish,
     readiness,
     reality,
@@ -121,6 +122,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.include_router(templates.router)
     app.include_router(interview.router)
     app.include_router(spine.router)
+    app.include_router(outline.router)
     app.include_router(event_logs.router)
     app.include_router(value.router)
     app.include_router(reality.router)

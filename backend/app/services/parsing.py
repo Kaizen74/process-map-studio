@@ -280,7 +280,10 @@ def parse_pdf_document(path: Path) -> Result[ParsedDocument]:
         case Ok(value=(document, diagrams)):
             return Ok(
                 document.model_copy(
-                    update={"segments": tidy_pdf_lines(document.segments, diagrams)}
+                    update={
+                        "segments": tidy_pdf_lines(document.segments, diagrams),
+                        "diagram_pages": sorted(diagrams),
+                    }
                 )
             )
         case Err() as err:

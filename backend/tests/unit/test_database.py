@@ -41,6 +41,8 @@ PRD_TABLES = {
     # Stages and common steps (migration 0028, DECISIONS 118).
     "value_stream_stages",
     "spine_steps",
+    # What to read in a document (migration 0029, DECISIONS 119).
+    "section_choices",
 }  # fmt: skip
 # Tables added after 0001 that the PRD table doesn't list (see DECISIONS.md).
 # 0004: the sources each draft was made from; 0008: the leadership view's decision lines.
@@ -595,3 +597,25 @@ def test_downgrade_of_0028_removes_only_the_stages_and_common_steps(migrated: Pa
     assert before - tables() == {"value_stream_stages", "spine_steps"}
     db.upgrade(migrated)
     assert {"value_stream_stages", "spine_steps"} <= tables()
+
+
+def test_downgrade_of_0029_removes_only_the_section_choices_and_diagram_pages(
+    migrated: Path,
+) -> None:
+    def shape() -> tuple[set[str], set[str]]:
+        engine = db.make_engine(migrated)
+        inspector = inspect(engine)
+        found = (
+            set(inspector.get_table_names()),
+            {c["name"] for c in inspector.get_columns("sources")},
+        )
+        engine.dispose()
+        return found
+
+    tables, columns = shape()
+    db.downgrade(migrated, "0028")
+    fewer_tables, fewer_columns = shape()
+    assert tables - fewer_tables == {"section_choices"}
+    assert columns - fewer_columns == {"diagram_pages"}
+    db.upgrade(migrated)
+    assert shape() == (tables, columns)

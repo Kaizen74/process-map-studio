@@ -32,6 +32,7 @@ import { EngagementProblem } from "../engagement/EngagementProblem";
 import { DropZone } from "./DropZone";
 import { RedactionList } from "./RedactionList";
 import { SourceRegistry } from "./SourceRegistry";
+import { OutlineCard } from "./OutlineCard";
 import { SourceViewer } from "./SourceViewer";
 import { SpeakerMapping } from "./SpeakerMapping";
 import "./sources.css";
@@ -244,6 +245,9 @@ export function SourcesScreen() {
       )}
       {/* Names to hide sit below the speaker mapping (PRD §5.4); shown once there are sources. */}
       {list.length > 0 && <RedactionList engagementId={engagementId} />}
+      {opened && opened.kind !== "interview_transcript" && opened.text_status === "ready" && (
+        <OutlineCard key={`outline-${opened.id}`} sourceId={opened.id} filename={opened.filename} />
+      )}
       {openId && (
         <SourceViewer
           key={openId}
