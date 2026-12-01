@@ -20,6 +20,7 @@ from app.actions import (
     interview,
     log_alignment,
     sources,
+    spine_proposal,
 )
 from app.config import AppConfig
 from app.db import session_scope
@@ -145,6 +146,16 @@ def _run_country_match(config: AppConfig, sessions: Sessions, job: JobView) -> N
     _record(sessions, job.id, result)
 
 
+def _run_spine_proposal(config: AppConfig, sessions: Sessions, job: JobView) -> None:
+    try:
+        result = spine_proposal.run_propose(config, sessions, job.id)
+    except Exception as exc:  # the proposal is stored only at the very end
+        log.exception("Common step proposal job %s failed", job.id)
+        spine_proposal.abandon(sessions, job.id)
+        result = Err(ErrorKind.IO, spine_proposal.UNEXPECTED, {"type": type(exc).__name__})
+    _record(sessions, job.id, result)
+
+
 def _run_intent(config: AppConfig, sessions: Sessions, job: JobView) -> None:
     run = intent_ai.run_extract if job.type == intent_ai.EXTRACT_JOB else intent_ai.run_compare
     try:
@@ -188,6 +199,8 @@ def run_job(config: AppConfig, sessions: Sessions, job_id: str) -> None:
         _run_intent(config, sessions, job)
     elif job.type == comparisons.MATCH_JOB:
         _run_country_match(config, sessions, job)
+    elif job.type == spine_proposal.PROPOSE_JOB:
+        _run_spine_proposal(config, sessions, job)
     else:
         _finish(sessions, job_id, Err(ErrorKind.VALIDATION, f"Unknown job type: {job.type}."))
 

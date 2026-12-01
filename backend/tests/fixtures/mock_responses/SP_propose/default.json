@@ -1,0 +1,66 @@
+{
+  "steps": [
+    {
+      "name": "Book a truck dock slot",
+      "kind": "activity",
+      "milestone": "",
+      "evidence": [
+        {"ref": "d1p2", "quote": "The shipper books a truck dock slot before arrival."},
+        {"ref": "d2p2", "quote": "Trucks must hold a slot booked in advance."}
+      ]
+    },
+    {
+      "name": "Weigh the cargo",
+      "kind": "activity",
+      "milestone": "rcs",
+      "evidence": [
+        {"ref": "d1p3", "quote": "weighs the cargo on the dock scale"},
+        {"ref": "d2p3", "quote": "All cargo is weighed at acceptance."}
+      ]
+    },
+    {
+      "name": "Refer a weight difference",
+      "kind": "decision",
+      "milestone": "",
+      "evidence": [
+        {"ref": "d1p4", "quote": "If the weight differs by more than 5%, the agent refers the shipment to the supervisor."}
+      ]
+    },
+    {
+      "name": "Screen the cargo",
+      "kind": "activity",
+      "milestone": "",
+      "evidence": [
+        {"ref": "d1p3", "quote": "The agent screens all cargo with X-ray."}
+      ]
+    },
+    {
+      "name": "Issue the cargo receipt",
+      "kind": "activity",
+      "milestone": "",
+      "evidence": [
+        {"ref": "d9p1", "quote": "A receipt is issued."}
+      ]
+    },
+    {
+      "name": "Weigh the cargo",
+      "kind": "activity",
+      "milestone": "",
+      "evidence": [
+        {"ref": "d2p3", "quote": "All cargo is weighed at acceptance."}
+      ]
+    },
+    {
+      "name": "Receive cargo at the dock",
+      "kind": "activity",
+      "milestone": "DEP",
+      "evidence": [
+        {"ref": "d1p6", "quote": "Receive cargo at the dock"}
+      ]
+    }
+  ],
+  "checklist": [
+    {"item": "RCS", "ref": "d1p3", "quote": "weighs the cargo"},
+    {"item": "FOH", "ref": "d1p2", "quote": "Freight on hand is recorded."}
+  ]
+}

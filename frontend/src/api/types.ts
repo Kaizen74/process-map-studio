@@ -477,7 +477,8 @@ export interface Job {
     | "event_log_alignment"
     | "intent_extract"
     | "intent_compare"
-    | "country_match";
+    | "country_match"
+    | "spine_proposal";
   target_id: string | null;
   status: JobStatus;
   stage: string;

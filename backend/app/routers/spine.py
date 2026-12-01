@@ -4,8 +4,18 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request
 
-from app.actions import spine
-from app.domain.spine import SpineStepIn, SpineStepPatch, SpineView, StageIn, StagePatch
+from app.actions import spine, spine_proposal
+from app.domain.spine import (
+    ProposalView,
+    ProposeIn,
+    ProposeStarted,
+    SpineStepIn,
+    SpineStepPatch,
+    SpineView,
+    StageIn,
+    StagePatch,
+    UseProposalIn,
+)
 from app.routers.http import unwrap
 
 router = APIRouter(prefix="/api", tags=["spine"])
@@ -56,3 +66,28 @@ def update_step(request: Request, step_id: str, body: SpineStepPatch) -> SpineVi
 def delete_step(request: Request, step_id: str) -> SpineView:
     state = request.app.state
     return unwrap(spine.delete_step(state.config, state.sessions, step_id))
+
+
+# --- Claude proposes the common steps (R1c; DECISIONS 120) ------------------------------------
+
+
+@router.get("/stages/{stage_id}/proposal")
+def get_proposal(request: Request, stage_id: str) -> ProposalView:
+    state = request.app.state
+    return unwrap(spine_proposal.get_proposal(state.config, state.sessions, stage_id))
+
+
+@router.post("/stages/{stage_id}/propose", status_code=202)
+def propose(request: Request, stage_id: str, body: ProposeIn) -> ProposeStarted:
+    state = request.app.state
+    return unwrap(
+        spine_proposal.start_propose(
+            state.config, state.sessions, stage_id, body, state.worker.submit
+        )
+    )
+
+
+@router.post("/stages/{stage_id}/proposal/use")
+def use_proposal(request: Request, stage_id: str, body: UseProposalIn) -> SpineView:
+    state = request.app.state
+    return unwrap(spine_proposal.use_proposal(state.config, state.sessions, stage_id, body))

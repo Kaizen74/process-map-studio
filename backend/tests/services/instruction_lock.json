@@ -83,6 +83,10 @@
     "sha256": "8a35a97aa38d44df014b3a3636ac7bf8b264c95353021e0f5607f57607545eb6",
     "version": "1"
   },
+  "SP_propose.md": {
+    "sha256": "23ad8d0ecb80603bad145fe56d993ab6480c378609f803676d42c2f768ae6e78",
+    "version": "1"
+  },
   "SR_align.md": {
     "sha256": "5b34e2d9bdeaf34226c0f0327cd55ea3fe7ccc8d475dca5cbb5180f1aba92d1c",
     "version": "1"

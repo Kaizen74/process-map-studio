@@ -64,3 +64,71 @@ export function codesNote(codesFrom: number): string {
     `steps will start at ${code(codesFrom)}. For codes starting at S-01, start a new engagement for this value stream.`
   );
 }
+
+// --- Claude proposes the common steps (R1c; DECISIONS 120) -----------------------------------
+
+export interface ProposalEvidence {
+  source_id: string;
+  filename: string;
+  segment_id: string;
+  anchor: string;
+  quote: string;
+}
+
+export interface ProposedStep {
+  n: number;
+  name: string;
+  kind: SpineKind | string;
+  milestone: string;
+  evidence: ProposalEvidence[];
+}
+
+export interface ChecklistResult {
+  item: string;
+  mentioned: boolean;
+  evidence: ProposalEvidence | null;
+}
+
+export interface Proposal {
+  job_id: string;
+  created_at: string;
+  model: string;
+  instructions: string;
+  documents: { source_id: string; filename: string }[];
+  steps: ProposedStep[];
+  checklist: ChecklistResult[];
+  left_out: number;
+  used: number[];
+}
+
+export interface ProposalCandidate {
+  source_id: string;
+  filename: string;
+  sections: number;
+  characters: number;
+  linked: boolean;
+}
+
+export interface ProposalView {
+  stage_id: string;
+  documents: ProposalCandidate[];
+  max_documents: number;
+  max_characters: number;
+  price_per_million: { input: number; output: number } | null;
+  proposal: Proposal | null;
+}
+
+// The same rule as the backend's `spine_proposal.estimate_usd`: an upper bound, not a forecast.
+const PROMPT_TOKENS = 2000;
+const OUTPUT_TOKENS = 4000;
+const TOKENS_PER_CHARACTER = 0.3;
+
+export function proposalCost(characters: number, price: { input: number; output: number }): number {
+  const tokensIn = PROMPT_TOKENS + Math.round(characters * TOKENS_PER_CHARACTER);
+  return Math.round((tokensIn * price.input + OUTPUT_TOKENS * price.output) / 10_000) / 100;
+}
+
+/** "a, b; c" → ["a", "b", "c"]: Eric types the checklist as one line. */
+export function checklistItems(text: string): string[] {
+  return [...new Set(text.split(/[,;\n]/).map((s) => s.trim()).filter(Boolean))];
+}

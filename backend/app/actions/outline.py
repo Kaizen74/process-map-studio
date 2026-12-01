@@ -77,7 +77,7 @@ def _kind(key: str) -> SectionKind:
     return "appendix" if _APPENDIX.match(key) else "section"
 
 
-def _flowchart(stats: SectionStats, diagrams: set[int]) -> bool:
+def is_flowchart(stats: SectionStats, diagrams: set[int]) -> bool:
     return bool(diagrams.intersection(stats.pages)) or bool(_FLOWCHART.search(stats.key))
 
 
@@ -107,7 +107,7 @@ def _outline(session: Session, source_id: str) -> SourceOutline:
     terms = redaction.name_replacements(session, engagement_id)
     sections: list[OutlineSection] = []
     for stats in found:
-        flowchart = _flowchart(stats, diagrams)
+        flowchart = is_flowchart(stats, diagrams)
         use, stage_id = chosen.get(stats.key, (INCLUDE, None))
         sections.append(
             OutlineSection(

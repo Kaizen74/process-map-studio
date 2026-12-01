@@ -209,6 +209,20 @@ class SectionChoice(Row):
     stage_id: Mapped[str | None] = opt_fk("value_stream_stages.id")
 
 
+class SpineProposal(Row):
+    """Claude's proposal of a stage's common steps (0030; DECISIONS 120): the checked steps with
+    their quotes, the checklist and the documents read (`payload`), the model and instruction
+    version that made it, and the step numbers Eric has added to the stage (`used`)."""
+
+    __tablename__ = "spine_proposals"
+    stage_id: Mapped[str] = fk("value_stream_stages.id")
+    job_id: Mapped[str] = mapped_column(ID)
+    model: Mapped[str] = mapped_column(Text, default="")
+    instructions: Mapped[str] = mapped_column(Text, default="")
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON)
+    used: Mapped[list[int]] = mapped_column(JSON, default=list)
+
+
 class TestingItem(Row):
     """What we are testing (0020): a design principle from the hand-off or a hypothesis Eric
     added, with the verdict he sets and the step or discrepancy codes behind it."""

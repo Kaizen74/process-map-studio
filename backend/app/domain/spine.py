@@ -65,3 +65,87 @@ class SpineStepPatch(BaseModel):
     kind: str | None = None
     milestone: str | None = None
     order: int | None = None
+
+
+# --- Claude proposes the common steps (R1c; DECISIONS 120) ------------------------------------
+
+
+class ProposalEvidence(BaseModel):
+    source_id: str
+    filename: str
+    segment_id: str
+    anchor: str
+    quote: str
+
+
+class ProposedStep(BaseModel):
+    n: int
+    name: str
+    kind: str
+    milestone: str
+    evidence: list[ProposalEvidence]
+
+
+class ChecklistResult(BaseModel):
+    item: str
+    mentioned: bool
+    evidence: ProposalEvidence | None
+
+
+class ProposalSource(BaseModel):
+    source_id: str
+    filename: str
+
+
+class Proposal(BaseModel):
+    job_id: str
+    created_at: str
+    model: str
+    instructions: str
+    documents: list[ProposalSource]
+    steps: list[ProposedStep]
+    checklist: list[ChecklistResult]
+    left_out: int
+    used: list[int]
+
+
+class ProposalCandidate(BaseModel):
+    """A document that can be read for steps, with what would be sent for this stage."""
+
+    source_id: str
+    filename: str
+    sections: int
+    characters: int
+    linked: bool
+
+
+class PricePerMillion(BaseModel):
+    input: float
+    output: float
+
+
+class ProposalView(BaseModel):
+    stage_id: str
+    documents: list[ProposalCandidate]
+    max_documents: int
+    max_characters: int
+    price_per_million: PricePerMillion | None
+    proposal: Proposal | None
+
+
+class ProposeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_ids: list[str]
+    checklist: list[str] = []
+
+
+class ProposeStarted(BaseModel):
+    job_id: str
+    stage_id: str
+
+
+class UseProposalIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    steps: list[int]

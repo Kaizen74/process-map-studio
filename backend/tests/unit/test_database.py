@@ -43,6 +43,8 @@ PRD_TABLES = {
     "spine_steps",
     # What to read in a document (migration 0029, DECISIONS 119).
     "section_choices",
+    # Claude's proposals of common steps (migration 0030, DECISIONS 120).
+    "spine_proposals",
 }  # fmt: skip
 # Tables added after 0001 that the PRD table doesn't list (see DECISIONS.md).
 # 0004: the sources each draft was made from; 0008: the leadership view's decision lines.
@@ -612,10 +614,26 @@ def test_downgrade_of_0029_removes_only_the_section_choices_and_diagram_pages(
         engine.dispose()
         return found
 
+    db.downgrade(migrated, "0029")
     tables, columns = shape()
     db.downgrade(migrated, "0028")
     fewer_tables, fewer_columns = shape()
     assert tables - fewer_tables == {"section_choices"}
     assert columns - fewer_columns == {"diagram_pages"}
     db.upgrade(migrated)
+    db.downgrade(migrated, "0029")
     assert shape() == (tables, columns)
+
+
+def test_downgrade_of_0030_removes_only_the_proposals(migrated: Path) -> None:
+    def tables() -> set[str]:
+        engine = db.make_engine(migrated)
+        found = set(inspect(engine).get_table_names())
+        engine.dispose()
+        return found
+
+    before = tables()
+    db.downgrade(migrated, "0029")
+    assert before - tables() == {"spine_proposals"}
+    db.upgrade(migrated)
+    assert tables() == before

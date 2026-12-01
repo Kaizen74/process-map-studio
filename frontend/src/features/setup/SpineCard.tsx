@@ -22,6 +22,7 @@ import {
 } from "../../hooks/useSpine";
 import { copyDetailsOf, messageOf } from "../../lib/errors";
 import { formatDate } from "../../lib/format";
+import { ProposalPanel } from "./ProposalPanel";
 import {
   SPINE_KINDS,
   codesNote,
@@ -130,6 +131,7 @@ function StageBlock({
   const lock = useLockStage(engagementId);
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState<"lock" | "remove" | null>(null);
+  const [proposing, setProposing] = useState(false);
   const locked = Boolean(stage.locked_at);
   const problem = edit.error ?? remove.error ?? lock.error;
   return (
@@ -167,6 +169,9 @@ function StageBlock({
             <Button onClick={() => edit.mutate({ id: stage.id, body: { order: stage.order + 1 } })}>Move down</Button>
           )}
           {!locked && <Button onClick={() => setConfirm("remove")}>Remove stage</Button>}
+          {!locked && !proposing && (
+            <Button onClick={() => setProposing(true)}>Ask Claude to propose steps…</Button>
+          )}
           {!locked && stage.steps.length >= 2 && (
             <Button variant="primary" onClick={() => setConfirm("lock")}>
               Lock the common steps…
@@ -181,6 +186,14 @@ function StageBlock({
         <p className="field__error" role="alert">
           {messageOf(problem)}
         </p>
+      )}
+      {proposing && !locked && (
+        <ProposalPanel
+          engagementId={engagementId}
+          stage={stage}
+          room={maxSteps - stage.steps.length}
+          onClose={() => setProposing(false)}
+        />
       )}
       <ol className="spine__steps" aria-label={`Common steps of ${stage.name}`}>
         {stage.steps.map((step, index) => (

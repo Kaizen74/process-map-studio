@@ -326,6 +326,33 @@ def lock_stage(config: AppConfig, sessions: Sessions, stage_id: str) -> Result[S
         return Ok(_view(session, engagement_id))
 
 
+def add_proposed(
+    session: Session, engagement_id: str, stage_id: str, items: list[SpineStepIn]
+) -> Result[list[str]]:
+    """Add steps Claude proposed and Eric chose (R1c, DECISIONS 120) at the end of an unlocked
+    stage, with the same checks as typing them. The IDs of the steps added."""
+    found = repo.stage(session, stage_id)
+    if found is None:
+        return Err(ErrorKind.NOT_FOUND, STAGE_MISSING)
+    _, stage = found
+    if stage.locked_at:
+        return Err(ErrorKind.CONFLICT, STAGE_LOCKED)
+    if len(stage.steps) + len(items) > MAX_STEPS:
+        return _invalid("steps", TOO_MANY_STEPS)
+    added = []
+    for item in items:
+        match _step_fields(session, engagement_id, item, adding=True):
+            case Err() as err:
+                return err
+            case Ok(value=fields):
+                added.append(repo.add_step(session, stage_id, fields))
+    return Ok(added)
+
+
+def spine_view(session: Session, engagement_id: str) -> SpineView:
+    return _view(session, engagement_id)
+
+
 def has_locked_stage(session: Session, engagement_id: str) -> bool:
     return any(s.locked_at for s in repo.stages(session, engagement_id))
 

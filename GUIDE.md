@@ -284,6 +284,13 @@ A typical engagement, start to finish (each step has its own section above):
 9. After the SME session, **Reopen as new draft** on **Published**, make the changes and publish the next version.
 
 ## What changed recently
+- 2026-12-01: **Claude proposes the common steps** (R1c), on Setup:
+  - Under a stage that isn't locked, click **Ask Claude to propose steps…**.
+  - Tick one to three documents (for example two or three units' SOPs, uploaded to this engagement). Claude reads only the sections you marked Read on Sources, and only those linked to this stage when there are any.
+  - Optionally type industry milestones to check, separated by commas (for example RCS, FOH). Claude says which the documents mention; it never adds a step for them.
+  - Before you start, the panel shows the most it can cost. Click **Propose steps**; it usually takes under a minute.
+  - Each proposed step shows the quotes it rests on. Steps whose quotes aren't found in the documents are left out and counted.
+  - Tick the steps you want and click **Add the ticked steps**. Edit them as usual, then lock the stage.
 - 2026-12-01: **Choose what to read in a document** (R1b), on Sources:
   - Open a document (an SOP, manual or job description) to see **What to read in this document**: its sections and appendices with their pages. Flowcharts are marked **Flowchart**.
   - For each section choose **Read**, **Reference only** (lists and tables such as permit codes or charges) or **Leave out**. **Use the suggestions** fills them in for you to check.

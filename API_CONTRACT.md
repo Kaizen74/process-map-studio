@@ -336,6 +336,44 @@ Gives the codes and locks the stage. Returns the spine.
 `POST /api/engagements/{id}/another-country` now also works when the engagement has a **locked stage**, even before anything is published (previously a published version was required). It copies every stage with its steps, their codes (claimed in the new engagement's register, so the same step has the same `S-nn` in both) and `local_to` as they are. Stages not yet locked are copied unlocked, without codes.
 - The 409 for an engagement with neither becomes: "Publish a version of this engagement, or lock a stage's common steps, first: another unit starts from either."
 
+## Claude proposes the common steps (PRD §3.21, R1c; DECISIONS 120)
+
+Optional, on demand, for a stage not yet locked. Eric ticks one to three documents of this engagement (for example two or three units' SOPs uploaded here). Claude reads only their sections marked Read (R1b) that are linked to this stage, or every section marked Read when none is linked (the whole document when no outline was saved), flowcharts included. It proposes at most 15 common steps, each with at least one verbatim quote from those passages. Every quote passes the grounding checks (§3.8: the passage was sent, the quote is in it); a step with no quote that passes is left out and counted, never shown. Names on the list of names to hide are hidden in what is sent; a proposed name that still holds one is left out. Eric may type an **industry milestone checklist** (at most 20 short names): Claude says which of them the documents mention, with a quote; the others are listed as "not mentioned in these documents" for Eric to decide. A checklist item is never turned into a step by itself, and a step's milestone is kept only when it is on Eric's list. Nothing is added to the stage until Eric chooses the steps to use. Instruction file `SP_propose` v1 (locked); every call is recorded against the job.
+
+### GET /api/stages/{sid}/proposal
+Response `200`:
+```json
+{"stage_id": "…",
+ "documents": [{"source_id": "…", "filename": "SOP_Section_04.pdf", "sections": 4, "characters": 38200,
+                "linked": true}],
+ "max_documents": 3, "max_characters": 150000, "price_per_million": {"input": 5.0, "output": 25.0},
+ "proposal": {"job_id": "…", "created_at": "…", "model": "…", "instructions": "SP_propose v1",
+              "documents": [{"source_id": "…", "filename": "SOP_Section_04.pdf"}],
+              "steps": [{"n": 1, "name": "Book truck-dock slot", "kind": "activity", "milestone": "",
+                         "evidence": [{"source_id": "…", "filename": "SOP_Section_04.pdf", "segment_id": "…",
+                                       "anchor": "p. 12", "quote": "Shippers book a truck dock slot"}]}],
+              "checklist": [{"item": "RCS", "mentioned": true, "evidence": {…}},
+                            {"item": "FOH", "mentioned": false, "evidence": null}],
+              "left_out": 1, "used": [1, 2]} | null}
+```
+- `documents`: every document of the engagement that can be read (not an interview, read, not a policy or charter), with what would be sent for this stage: the number of sections and characters, and `linked` when at least one of its sections is linked to this stage.
+- `price_per_million`: the current model's prices from the price list, or null when it has none (the screen then gives no figure).
+- `proposal`: the latest proposal for the stage, or null. `used`: the step numbers already added to the stage.
+- Errors: `404` "That stage doesn't exist."
+
+### POST /api/stages/{sid}/propose → AI
+Body: `{"source_ids": ["…"], "checklist": ["RCS", "FOH"]?}`. Returns `202 {"job_id": "…", "stage_id": "…"}`. The job's message on success: "Claude proposed n steps." plus " m were left out because their quotes weren't found in the documents." when any were.
+- Errors:
+  - `404` "That stage doesn't exist.";
+  - `409 CONFLICT` "This stage is locked: its steps' codes may already be in other units and apps." · "Claude is already proposing steps for this stage.";
+  - `422` with `field`: "Choose one to three documents." (`source_ids`) · "That document isn't in this engagement, or can't be read for steps." (`source_ids`) · "Nothing to read: mark at least one section Read in the chosen documents." (`source_ids`) · "The chosen sections are too long to send at once. Mark fewer sections Read, or link only this stage's sections to it." (`source_ids`) · "Keep the checklist to 20 items of up to 40 characters." (`checklist`); the API key and model errors as for a draft.
+- Audit: "Asked Claude to propose common steps" with the documents and the checklist.
+
+### POST /api/stages/{sid}/proposal/use
+Body: `{"steps": [1, 3, 4]}` (the proposal's step numbers, in the order to add). Adds them at the end of the stage's common steps (name, kind and milestone; Eric edits them afterwards) and returns the spine (as `GET /engagements/{id}/spine`).
+- Errors: `404` as above and "There is no proposal for this stage yet."; `409` locked as above; `422` "Choose at least one proposed step." · "A stage holds at most 15 steps: fold the rest into a step's checks, or split the stage." (`steps`).
+- Audit: "Used proposed common steps" with the step numbers.
+
 ## What to read in a document (PRD §3.21, R1b; DECISIONS 119)
 
 A document (anything but an interview transcript) is shown as its **outline**: the passages grouped by the top-level section they were read under (DECISIONS 114), in reading order, with page ranges. Nothing here calls Claude. Eric marks each section **Read** (`include`), **Reference only** (`reference`: kept as L4 detail such as permit lists or charge tables, never read for steps) or **Leave out** (`out`), and may link a read section to a stage. Until he saves an outline, the whole document is read, as before. Once saved, the next draft or refresh reads only the sections marked Read (and any section not in the saved outline, so nothing new is lost), and the draft's cost estimate counts only those.
