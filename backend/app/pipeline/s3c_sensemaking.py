@@ -26,7 +26,7 @@ from app.domain.models import AiCallRecord, ClaimRecord, NameReplacement, Prompt
 from app.domain.result import Err, ErrorKind, Ok, Result
 from app.domain.sensemaking import SENSE_CLAIM_TYPES, ThemeProposal
 from app.pipeline import s1_extract
-from app.pipeline.context import AiContext, ai_failure, calls_in, record_calls
+from app.pipeline.context import AiContext, ai_failure, calls_in, format_failure, record_calls
 from app.pipeline.s3_calibrate import StepRef, render_steps, step_refs
 from app.repositories import claims as claims_repo
 from app.repositories import elements as map_repo
@@ -176,7 +176,7 @@ def sense(
         record_calls(session, job_id, used)
     match result:
         case Err(kind=ErrorKind.AI_FORMAT) as err:
-            return Err(ErrorKind.AI_FORMAT, FORMAT_FAILED, err.details)
+            return format_failure(err, FORMAT_FAILED)
         case Err() as err:
             return ai_failure(err)
         case Ok(value=answer):

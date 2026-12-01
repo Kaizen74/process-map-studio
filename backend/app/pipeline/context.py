@@ -54,6 +54,20 @@ def _flag(value: str) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+TWICE = "didn't match the expected format twice"
+
+
+def format_failure(err: Err, message: str) -> Err:
+    """A stage's answer couldn't be used: say what actually happened (DECISIONS 115). `message`
+    is the stage's "didn't match the expected format twice" sentence; a cut-off or declined
+    answer says so instead."""
+    if err.message == ai_service.CUT_OFF:
+        message = message.replace(TWICE, "was too long and was cut off")
+    elif err.message == ai_service.DECLINED:
+        message = message.replace(TWICE, "was declined")
+    return Err(ErrorKind.AI_FORMAT, message, err.details)
+
+
 def ai_failure(err: Err) -> Err:
     """Plain words for failures that aren't about one answer's format (PRD §3.7)."""
     if err.kind is ErrorKind.AI_AUTH:

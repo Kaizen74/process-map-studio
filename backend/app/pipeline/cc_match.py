@@ -18,7 +18,7 @@ from app.db import session_scope
 from app.domain import ai_schemas
 from app.domain.models import AiCallRecord
 from app.domain.result import Err, ErrorKind, Ok, Result
-from app.pipeline.context import AiContext, ai_failure, calls_in, record_calls
+from app.pipeline.context import AiContext, ai_failure, calls_in, format_failure, record_calls
 from app.services import ai_service, prompts
 from app.services.country_compare import Step
 
@@ -94,7 +94,7 @@ def suggest(
         record_calls(session, job_id, used)
     match result:
         case Err(kind=ErrorKind.AI_FORMAT) as err:
-            return Err(ErrorKind.AI_FORMAT, FORMAT_FAILED, err.details)
+            return format_failure(err, FORMAT_FAILED)
         case Err() as err:
             return ai_failure(err)
         case Ok(value=answer):
