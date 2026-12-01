@@ -86,3 +86,31 @@ def build(client: TestClient, sources: list[str] = SOURCES) -> FixtureEngagement
             json={"Interviewer": "interviewer", "Ramp duty manager": roles["Ramp"]},
         )
     return FixtureEngagement(engagement_id=eid, roles=roles, sources=uploaded)
+
+
+# Spine mode (R2b, DECISIONS 124): the sample's two stages and their common steps, locked, so a
+# draft fits its checked claims to them (S-01 to S-07). "Brief the captain" is described by no
+# document, so it stays under "No evidence yet".
+SPINE: list[tuple[str, list[tuple[str, str]]]] = [
+    ("Plan the load", [("Draft load plan", "activity"), ("Approve load plan", "approval"),
+                       ("Special loads OK?", "decision")]),
+    ("Load and close", [("Return loading report", "activity"), ("Deviation in limits?", "decision"),
+                        ("Issue load sheet", "activity"), ("Brief the captain", "activity")]),
+]  # fmt: skip
+
+
+def build_spine(client: TestClient, engagement_id: str) -> dict[str, str]:
+    """Add and lock the sample's stages; returns step name -> code."""
+    codes: dict[str, str] = {}
+    for stage_name, steps in SPINE:
+        spine = client.post(f"/api/engagements/{engagement_id}/stages", json={"name": stage_name})
+        assert spine.status_code == 201, spine.text
+        stage_id = next(s["id"] for s in spine.json()["stages"] if s["name"] == stage_name)
+        for name, kind in steps:
+            added = client.post(f"/api/stages/{stage_id}/steps", json={"name": name, "kind": kind})
+            assert added.status_code == 201, added.text
+        locked = client.post(f"/api/stages/{stage_id}/lock")
+        assert locked.status_code == 200, locked.text
+        stage = next(s for s in locked.json()["stages"] if s["id"] == stage_id)
+        codes.update({s["name"]: s["code"] for s in stage["steps"]})
+    return codes

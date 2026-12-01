@@ -47,6 +47,8 @@ PRD_TABLES = {
     "spine_proposals",
     # Phrases a source uses for a role not on the role list (migration 0031, DECISIONS 121).
     "role_phrases",
+    # Facts that fit no common step (migration 0033, DECISIONS 124).
+    "spine_candidates",
 }  # fmt: skip
 # Tables added after 0001 that the PRD table doesn't list (see DECISIONS.md).
 # 0004: the sources each draft was made from; 0008: the leadership view's decision lines.
@@ -655,6 +657,7 @@ def test_downgrade_of_0031_removes_only_the_role_list_additions(migrated: Path) 
         engine.dispose()
         return found
 
+    db.downgrade(migrated, "0031")  # step back from this migration only
     tables, roles, engagements = shape()
     db.downgrade(migrated, "0030")
     fewer = shape()
@@ -662,6 +665,7 @@ def test_downgrade_of_0031_removes_only_the_role_list_additions(migrated: Path) 
     assert roles - fewer[1] == {"family_ref"}
     assert engagements - fewer[2] == {"lanes_from_list"}
     db.upgrade(migrated)
+    db.downgrade(migrated, "0031")
     assert shape() == (tables, roles, engagements)
 
 
@@ -672,8 +676,23 @@ def test_downgrade_of_0032_removes_only_the_cache_columns(migrated: Path) -> Non
         engine.dispose()
         return found
 
+    db.downgrade(migrated, "0032")
     before = columns()
     db.downgrade(migrated, "0031")
     assert before - columns() == {"cache_read_tokens", "cache_write_tokens"}
     db.upgrade(migrated)
     assert columns() == before
+
+
+def test_downgrade_of_0033_removes_only_the_candidates(migrated: Path) -> None:
+    def tables() -> set[str]:
+        engine = db.make_engine(migrated)
+        found = set(inspect(engine).get_table_names())
+        engine.dispose()
+        return found
+
+    before = tables()
+    db.downgrade(migrated, "0032")
+    assert before - tables() == {"spine_candidates"}
+    db.upgrade(migrated)
+    assert tables() == before

@@ -339,6 +339,30 @@ Gives the codes and locks the stage. Returns the spine.
 `POST /api/engagements/{id}/another-country` now also works when the engagement has a **locked stage**, even before anything is published (previously a published version was required). It copies every stage with its steps, their codes (claimed in the new engagement's register, so the same step has the same `S-nn` in both) and `local_to` as they are. Stages not yet locked are copied unlocked, without codes.
 - The 409 for an engagement with neither becomes: "Publish a version of this engagement, or lock a stage's common steps, first: another unit starts from either."
 
+## The common steps of a draft (PRD §3.21, R2b; DECISIONS 124)
+
+A draft of an engagement with at least one locked stage runs in **spine mode**: S2 is replaced by `S2_fit` (reading model, locked instruction file `S2_fit` v1), which says which common step each checked claim describes (a claim may describe several; a code not in the spine or a claim not supplied is ignored). Without AI, every common step at least one claim fits becomes a map step with its name, kind and code (stable key `spine:<step id>`); its lane comes from the roles its claims name (activity: responsible; approval: accountable, else responsible; decision: decider, else responsible), matched to the role list only, and only if the claims name that role (G5); a phrase that is no lane's name or other name leaves the step without a lane and is listed once (R1d `role_phrases`). A common step no claim fits is not drawn. Claims that fit no step are grouped by source section as **candidates**. After S4 the stages become the map's phases, in order. Drafts of engagements without a locked stage are unchanged.
+
+### GET /api/versions/{vid}/common-steps
+Response `200`:
+```json
+{"spine_mode": true, "no_evidence": 1,
+ "stages": [{"id": "…", "name": "Load and close", "order": 2,
+             "steps": [{"id": "…", "code": "S-07", "name": "Brief the captain", "kind": "activity",
+                        "on_map": false, "element_id": null}]}],
+ "candidates": [{"id": "…", "source": "jd_load_control_lead.docx", "section": "", "status": "open",
+                 "resolution": "", "claims": [{"id": "…", "text": "…", "quote": "…"}]}]}
+```
+- `no_evidence`: the common steps of the locked stages not on this draft ("No evidence yet").
+- `candidates[].status`: `open`, `new_step`, `detail` or `out`; `resolution` says what was chosen. Names on the hide list are hidden in sections, texts and quotes.
+- Without a locked stage: `{"spine_mode": false, "stages": [], "no_evidence": 0, "candidates": []}`.
+- Errors: `404` "That version doesn't exist."
+
+### PUT /api/spine-candidates/{cid}
+Body: `{"action": "new_step", "stage_id": "…", "name": "…", "kind": "activity"}` (a new common step at the end of that locked stage, with the next code; drawn at the next refresh) · `{"action": "detail", "element_id": "…"}` (the facts become evidence of that step of this draft) · `{"action": "out"}` (the facts are listed under Review → Outside this flow). Returns the view (as GET).
+- Errors: `404` "That group of facts isn't listed any more."; `409` "This version is published: open a new draft to change what it holds." · "This group of facts has already been decided."; `422` "Choose the stage the new common step belongs to." (`stage_id`) · "Choose the step these facts are detail of." (`element_id`), and the common step name checks of R1a.
+- Audit "Decided facts that fit no step" with the action.
+
 ## A role list per unit (PRD §3.21, R1d; DECISIONS 121)
 
 A unit's lanes come from a **role list**: each lane may carry the Org Modeling **role family** it is (`family_ref`, `RF-nn`), the same code in every unit, besides its Capability Compass anchor role (`compass_role_ref`, DECISIONS 113). The list is typed on Setup or imported from the unit's Org Modeling return file. With **lanes from the list only** (`lanes_from_list`), a draft never makes a lane from a phrase in a source: a step whose sources name a role by a phrase that is neither a lane's name nor one of its other names is left without a lane ("To place"), and the phrase is listed once for Eric to map to a lane. Mapping keeps the phrase as that lane's other name, so later drafts and refreshes use it, and places the waiting steps of the current draft in that lane. Without the switch, drafts make lanes from phrases as before.

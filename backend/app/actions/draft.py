@@ -45,6 +45,7 @@ from app.pipeline import (
     s0_normalise,
     s1_extract,
     s2_canonicalise,
+    s2_fit,
     s3_calibrate,
     s3b_verify,
     s3c_sensemaking,
@@ -64,7 +65,9 @@ Sessions = sessionmaker[Session]
 
 # R2a (DECISIONS 123): the stages that read and check (S0 and S1 are called directly) use the
 # reading model; S2, S4, S4b, S5 and the questions use the drafting model.
-READING_STAGES = frozenset({s3_calibrate.calibrate, s3b_verify.verify, s3c_sensemaking.sense})
+READING_STAGES = frozenset(
+    {s2_fit.fit, s3_calibrate.calibrate, s3b_verify.verify, s3c_sensemaking.sense}
+)
 Enqueue = Callable[[str], None]
 
 DRAFT_JOB = "draft"
@@ -363,15 +366,19 @@ def run_draft(config: AppConfig, sessions: Sessions, job_id: str) -> Result[str]
             progress.progress(share)
         progress.done("extract", "check")
 
-        # The later stages, each on everything stored so far (PRD §3.7).
+        # The later stages, each on everything stored so far (PRD §3.7). In spine mode (a locked
+        # stage, DECISIONS 124) the claims are fitted to the common steps instead of grouped into
+        # new steps, and the stages become the map's phases once it is built.
+        with session_scope(sessions) as session:
+            spine_mode = s2_fit.in_spine_mode(session, engagement_id)
+        group: Stage = s2_fit.fit if spine_mode else s2_canonicalise.canonicalise
+        build: list[Stage] = [s3c_sensemaking.sense, s4_assemble.assemble]
+        if spine_mode:
+            build.append(s2_fit.apply_stages)
         later: list[tuple[str, list[Stage], float]] = [
-            ("compare", [s2_canonicalise.canonicalise, s3_calibrate.calibrate], COMPARE_SHARE),
+            ("compare", [group, s3_calibrate.calibrate], COMPARE_SHARE),
             ("verify", [s3b_verify.verify, s3_calibrate.ground_in_claims], VERIFY_SHARE),
-            (
-                "build",
-                [s3c_sensemaking.sense, s4_assemble.assemble, s4b_translate.translate, _lint],
-                BUILD_SHARE,
-            ),
+            ("build", [*build, s4b_translate.translate, _lint], BUILD_SHARE),
             ("questions", [s5_questions.ask, s3c_sensemaking.ask, s4b_translate.ask], 1.0),
         ]
         for sid, stages, share in later:

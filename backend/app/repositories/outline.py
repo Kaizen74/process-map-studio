@@ -123,3 +123,15 @@ def skipped_passages(session: Session, source_id: str) -> set[str]:
             )
         )
     )
+
+
+def segment_sections(session: Session, segment_ids: Sequence[str]) -> dict[str, tuple[str, str]]:
+    """segment ID -> (source ID, section label), for grouping facts by where they come from."""
+    if not segment_ids:
+        return {}
+    rows = session.execute(
+        select(SourceSegment.id, SourceSegment.source_id, SourceSegment.section).where(
+            SourceSegment.id.in_(list(segment_ids))
+        )
+    )
+    return {sid: (source, section) for sid, source, section in rows}

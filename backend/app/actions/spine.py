@@ -349,6 +349,30 @@ def add_proposed(
     return Ok(added)
 
 
+def add_one(
+    session: Session, engagement_id: str, stage_id: str, item: SpineStepIn
+) -> Result[tuple[str, str]]:
+    """Add one common step at the end of a stage, with the same checks as typing it; on a locked
+    stage it gets the next code at once (R2b candidates, DECISIONS 124). (code or "", name)."""
+    found = repo.stage(session, stage_id)
+    if found is None:
+        return Err(ErrorKind.NOT_FOUND, STAGE_MISSING)
+    _, stage = found
+    if len(stage.steps) >= MAX_STEPS:
+        return _invalid("name", TOO_MANY_STEPS)
+    match _step_fields(session, engagement_id, item, adding=True):
+        case Err() as err:
+            return err
+        case Ok(value=fields):
+            pass
+    step_id = repo.add_step(session, stage_id, fields)
+    code = ""
+    if stage.locked_at:
+        code = codes.ensure(session, engagement_id, codes.STEP, [_ref(step_id)])[_ref(step_id)]
+        repo.update_step(session, step_id, {"code": code})
+    return Ok((code, str(fields["name"])))
+
+
 def spine_view(session: Session, engagement_id: str) -> SpineView:
     return _view(session, engagement_id)
 

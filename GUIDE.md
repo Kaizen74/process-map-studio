@@ -284,6 +284,11 @@ A typical engagement, start to finish (each step has its own section above):
 9. After the SME session, **Reopen as new draft** on **Published**, make the changes and publish the next version.
 
 ## What changed recently
+- 2026-12-01: **Drafts built on your common steps** (R2b):
+  - Once a stage's common steps are locked (Setup), **Draft** builds the map from them: each step on the map is one of your common steps, with its name, kind and code, and each stage is a phase. Claude reads only the sections you marked Read and says which common step each fact belongs to; the lanes come from your role list only.
+  - On **Review**, the **Common steps** panel says how many are on the map. A common step no source describes is listed under **No evidence yet**; it is drawn once a source describes it.
+  - **Facts that fit no common step** are listed with their source. For each group choose **A new common step** (added to the stage, drawn at the next refresh), **Detail of a step on the map** (they become that step's evidence) or **Out of scope** (listed under Outside this flow).
+  - Engagements without a locked stage draft as before.
 - 2026-12-01: **Two models and cheaper repeated instructions** (R2a), in Settings → **Model**:
   - **Reading model** (Claude Sonnet 5.5 at first) reads your sources, compares them and checks each fact. **Drafting model** (Claude Opus 5.5) builds the map, its questions and plain words. Choose **Same as the drafting model** to use one model for everything.
   - The instructions Claude gets are now kept in Anthropic's prompt cache for a few minutes, so the later parts of a draft pay much less for them. **AI usage** shows the cached tokens.

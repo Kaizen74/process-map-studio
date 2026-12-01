@@ -1,0 +1,52 @@
+{
+  "matches": [
+    {
+      "claim_ref": "c1",
+      "step_code": "S-01"
+    },
+    {
+      "claim_ref": "c2",
+      "step_code": "S-02"
+    },
+    {
+      "claim_ref": "c3",
+      "step_code": "S-03"
+    },
+    {
+      "claim_ref": "c4",
+      "step_code": "S-05"
+    },
+    {
+      "claim_ref": "c5",
+      "step_code": "S-06"
+    },
+    {
+      "claim_ref": "c6",
+      "step_code": "S-04"
+    },
+    {
+      "claim_ref": "c7",
+      "step_code": "none"
+    },
+    {
+      "claim_ref": "c8",
+      "step_code": "S-01"
+    },
+    {
+      "claim_ref": "c8",
+      "step_code": "S-03"
+    },
+    {
+      "claim_ref": "c8",
+      "step_code": "S-06"
+    },
+    {
+      "claim_ref": "c8",
+      "step_code": "S-99"
+    },
+    {
+      "claim_ref": "c99",
+      "step_code": "S-01"
+    }
+  ]
+}

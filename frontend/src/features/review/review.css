@@ -320,3 +320,53 @@
   font-size: var(--text-label);
   color: var(--danger-text);
 }
+
+/* The common steps of a draft (PRD §3.21, R2b). */
+.common-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12);
+  border: var(--line-hairline) solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.common-steps__title,
+.common-steps__subtitle {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+}
+.common-steps__line,
+.common-steps__where {
+  margin: 0;
+  color: var(--ink-2);
+}
+.common-steps__list,
+.common-steps__facts {
+  margin: 0;
+  padding-left: var(--space-20);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.common-steps__candidate {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.common-steps__quote {
+  color: var(--ink-2);
+  font-size: var(--text-label);
+}
+.common-steps__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.common-steps__actions {
+  display: flex;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+}

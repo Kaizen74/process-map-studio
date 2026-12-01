@@ -63,6 +63,10 @@
     "sha256": "9e806e7cef67b7f8990551603a95a1fc0ee1904ee70f8b6245739af65e17e64c",
     "version": "5"
   },
+  "S2_fit.md": {
+    "sha256": "cf89e19202d55d06267db3a100ca18e103ba93fef93cec014a1565c0bca16c9c",
+    "version": "1"
+  },
   "S3_calibrate.md": {
     "sha256": "ec6fa0dc24674b0fb06520a4e7642285f0f0d163c74ef2df38cdb03012cfe877",
     "version": "1"

@@ -667,3 +667,19 @@ class SPOutput(BaseModel):
     checklist: list[SPChecklistItem] = Field(
         description="Only the checklist items a passage mentions; may be empty"
     )
+
+
+# --- S2_fit (PRD §3.21, R2b; DECISIONS 124) --------------------------------------------------
+
+
+class S2FitMatch(BaseModel):
+    """The common step one checked claim describes."""
+
+    claim_ref: str = Field(description="The claim's id exactly as supplied in <claims>")
+    step_code: str = Field(description="A step's code exactly as supplied in <steps>, or none")
+
+
+class S2FitOutput(BaseModel):
+    matches: list[S2FitMatch] = Field(
+        description="Every claim at least once (once per step it describes), or with none"
+    )

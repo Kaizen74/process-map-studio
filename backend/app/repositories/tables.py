@@ -225,6 +225,19 @@ class SpineProposal(Row):
     used: Mapped[list[int]] = mapped_column(JSON, default=list)
 
 
+class SpineCandidate(Row):
+    """Checked claims of a draft that fit no common step (0033; DECISIONS 124), grouped by source
+    section. `status`: open, new_step, detail or out; `resolution` says what Eric chose."""
+
+    __tablename__ = "spine_candidates"
+    version_id: Mapped[str] = fk("map_versions.id")
+    source_id: Mapped[str | None] = opt_fk("sources.id")
+    section: Mapped[str] = mapped_column(Text, default="")
+    claim_ids: Mapped[list[str]] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(16))
+    resolution: Mapped[str] = mapped_column(Text, default="")
+
+
 class TestingItem(Row):
     """What we are testing (0020): a design principle from the hand-off or a hypothesis Eric
     added, with the verdict he sets and the step or discrepancy codes behind it."""

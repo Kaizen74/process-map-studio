@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request
 
-from app.actions import spine, spine_proposal
+from app.actions import spine, spine_fit, spine_proposal
 from app.domain.spine import (
+    CandidateChoice,
+    CommonStepsView,
     ProposalView,
     ProposeIn,
     ProposeStarted,
@@ -91,3 +93,17 @@ def propose(request: Request, stage_id: str, body: ProposeIn) -> ProposeStarted:
 def use_proposal(request: Request, stage_id: str, body: UseProposalIn) -> SpineView:
     state = request.app.state
     return unwrap(spine_proposal.use_proposal(state.config, state.sessions, stage_id, body))
+
+
+# --- The common steps of a draft (R2b; DECISIONS 124) -----------------------------------------
+
+
+@router.get("/versions/{version_id}/common-steps")
+def common_steps(request: Request, version_id: str) -> CommonStepsView:
+    return unwrap(spine_fit.common_steps(request.app.state.sessions, version_id))
+
+
+@router.put("/spine-candidates/{candidate_id}")
+def decide_candidate(request: Request, candidate_id: str, body: CandidateChoice) -> CommonStepsView:
+    state = request.app.state
+    return unwrap(spine_fit.decide(state.config, state.sessions, candidate_id, body))

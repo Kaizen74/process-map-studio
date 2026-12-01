@@ -41,6 +41,7 @@ import { TableView } from "./TableView";
 import { handoffsFrom } from "../../lib/accountability";
 import { WorkbenchTabs } from "./WorkbenchTabs";
 import { HowToReview } from "./HowToReview";
+import { CommonStepsPanel } from "./CommonStepsPanel";
 import { MapViewer } from "./MapViewer";
 import { useLens } from "./useLens";
 import "./review.css";
@@ -359,6 +360,7 @@ export function Workbench({ engagementId, versionId, title, banner, below }: Wor
             {title}
           </h1>
           {editable && <NextStepsCard graph={g} engagementId={engagementId} onSelect={select} />}
+          <CommonStepsPanel versionId={g.version.id} engagementId={engagementId} editable={editable} onSelect={select} />
           <HeaderStrip process={viewGraph.data?.process ?? g.process} />
           <Card className="map-card">
             <MapToolbar

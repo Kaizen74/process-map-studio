@@ -149,3 +149,54 @@ class UseProposalIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     steps: list[int]
+
+
+# --- The common steps of a draft (R2b; DECISIONS 124) -----------------------------------------
+
+
+class MapStepRef(BaseModel):
+    id: str
+    code: str | None
+    name: str
+    kind: str
+    on_map: bool
+    element_id: str | None
+
+
+class MapStage(BaseModel):
+    id: str
+    name: str
+    order: int
+    steps: list[MapStepRef]
+
+
+class CandidateClaim(BaseModel):
+    id: str
+    text: str
+    quote: str
+
+
+class CandidateView(BaseModel):
+    id: str
+    source: str
+    section: str
+    status: str  # open, new_step, detail, out
+    resolution: str
+    claims: list[CandidateClaim]
+
+
+class CommonStepsView(BaseModel):
+    spine_mode: bool
+    stages: list[MapStage]
+    no_evidence: int
+    candidates: list[CandidateView]
+
+
+class CandidateChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["new_step", "detail", "out"]
+    stage_id: str | None = None
+    name: str | None = None
+    kind: SpineKind = "activity"
+    element_id: str | None = None
