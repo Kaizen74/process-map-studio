@@ -1,6 +1,6 @@
 # Change request for the Capability Compass: stages of a value stream
 
-*From Process Map Studio, 1 December 2026 (its DECISIONS 116). Approved by Eric. Optional: Process Map Studio works without it. Paste into the Capability Compass build session.*
+*From Process Map Studio, 1 December 2026 (its DECISIONS 116), updated 2 December 2026 (DECISIONS 129). Approved by Eric. Optional: Process Map Studio works without it. Paste into the Capability Compass build session.*
 
 ## Why
 
@@ -28,7 +28,7 @@ What Process Map Studio will keep doing, so the Compass needs **no change** to r
 
 ## CC1: stages of a value stream (recommended)
 
-1. **Where Eric sets them.** On a value stream chosen as a pilot (or a value-stream row), an ordered list of stages, each with:
+1. **Where Eric sets them.** On a value stream chosen as a pilot (or a value-stream row), an ordered list of **3 to 7** stages (Process Map Studio refuses an eighth, and warns below three), each with:
    - name;
    - order;
    - optional "starts when" and "ends when".
@@ -36,9 +36,10 @@ What Process Map Studio will keep doing, so the Compass needs **no change** to r
    They are set in the home workspace and come into every unit through Review frame changes (additions and renames only, as for other frame items).
 2. **ID.** Each stage gets an ID that is never reused. Proposed prefix `ST-n`, registered in `HANDOFF_FORMAT.md` §1 as "Stage of a value stream, minted by the Compass". A stage is written with its value stream, for example `VS-02 ST-1`.
 3. **Packet.** `pilots[]` gains optional `stages: [{ ref, name, order, starts_when, ends_when }]`, and `for_apps.process_map_studio.engagements[]` repeats them. This is additive: format 1.x is unchanged and older readers ignore it.
-4. **Process Map Studio reads them.** When present, the engagement's Setup lists the stages without typing; when absent, Eric types them as today.
+4. **Process Map Studio will read them.** Today Eric types the stages on Process Map Studio's Setup (built, R1a). Once CC1 is released, Process Map Studio adds a small change on its side: when the packet carries stages, Setup lists them without typing; when it doesn't, Eric types them as today.
 
 **Acceptance tests (in the Compass's contract and browser suites):**
+- An eighth stage on one value stream is refused, in plain words.
 - VS-02 with three stages shows in the home workspace and, after Review frame changes, in each unit, with the same refs.
 - The packet carries `pilots[].stages[]`, and `validateHandoffPacket` accepts it.
 - A packet without stages still validates.
