@@ -8,10 +8,12 @@ import { AnotherCountryCard } from "./AnotherCountryCard";
 import { AnotherFlowCard } from "./AnotherFlowCard";
 import { CompassCard } from "./CompassCard";
 import { TestingCard } from "./TestingCard";
+import { RoleListCard } from "./RoleListCard";
 import { RolesCard } from "./RolesCard";
 import { ConventionsCard } from "./ConventionsCard";
 import { ProcessOwnerCard } from "./ProcessOwnerCard";
 import { ScopeCard } from "./ScopeCard";
+import { SpineCard } from "./SpineCard";
 import "./setup.css";
 
 /** Setup (PRD §5.4): mapping conventions, process scope, roles and lanes, another flow, what we
@@ -43,6 +45,7 @@ export function SetupScreen() {
             </div>
           </Card>
         )}
+        {engagement.data && <SpineCard engagement={engagement.data} />}
         {roles.isError ? (
           <ErrorState
             title="The roles couldn't be loaded"
@@ -65,6 +68,7 @@ export function SetupScreen() {
             </div>
           </Card>
         )}
+        {roles.data && <RoleListCard engagementId={engagementId} roles={roles.data} />}
         {engagement.data && roles.data && (
           <ProcessOwnerCard
             key={`owner-${engagement.data.process_owner_role_id ?? ""}-${engagement.data.process_owner_other ?? ""}`}

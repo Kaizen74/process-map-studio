@@ -331,3 +331,57 @@ select.registry__input {
   margin: 0;
   color: var(--ink-2);
 }
+
+/* What to read in a document (PRD §3.21, R1b). */
+.outline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+.outline__summary {
+  margin: 0;
+  color: var(--ink);
+}
+.outline__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: var(--line-hairline) solid var(--border-soft);
+}
+.outline__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-8) 0;
+  border-bottom: var(--line-hairline) solid var(--border-soft);
+}
+.outline__row--skipped .outline__name {
+  color: var(--ink-2);
+}
+.outline__title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.outline__name {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.outline__meta {
+  font-size: var(--text-label);
+  color: var(--ink-2);
+}
+.outline__tags {
+  display: flex;
+  gap: var(--space-4);
+}
+.outline__choice {
+  width: auto;
+}
+.outline__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}

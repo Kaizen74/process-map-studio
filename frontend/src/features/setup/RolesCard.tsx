@@ -179,6 +179,19 @@ export function RolesCard({
                           patch(role, { is_system: checked }, checked ? `${role.name} is a system role.` : `${role.name} is a person's role.`)
                         }
                       />
+                      {!role.is_system && (
+                        <FamilyCode
+                          key={`${role.id}-${role.family_ref ?? ""}`}
+                          role={role}
+                          onSave={(ref) =>
+                            patch(
+                              role,
+                              { family_ref: ref || null },
+                              ref ? `${role.name} is role family ${ref.toUpperCase()}.` : `${role.name} has no role family.`,
+                            )
+                          }
+                        />
+                      )}
                       {offered.length > 0 && !role.is_system && (
                         <SelectField
                           label={`Capability Compass role of ${role.name}`}
@@ -313,6 +326,35 @@ export function RolesCard({
 }
 
 /** Mini lane preview: the order the lanes will have on the map (PRD §5.4 Setup). */
+/** A lane's Org Modeling role family (DECISIONS 121): typed, saved on Save. */
+function FamilyCode({ role, onSave }: { role: Role; onSave: (ref: string) => void }) {
+  const [value, setValue] = useState(role.family_ref ?? "");
+  const changed = value.trim().toUpperCase() !== (role.family_ref ?? "");
+  return (
+    <form
+      className="role-row__family"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (changed) onSave(value.trim());
+      }}
+    >
+      <TextField
+        label={`Role family of ${role.name}`}
+        value={value}
+        onChange={setValue}
+        placeholder="For example RF-03"
+        mono
+      />
+      {changed && (
+        <Button type="submit" variant="link">
+          Save role family
+        </Button>
+      )}
+    </form>
+  );
+}
+
 function LanePreview({ roles }: { roles: readonly Role[] }) {
   const captionId = useId();
   return (

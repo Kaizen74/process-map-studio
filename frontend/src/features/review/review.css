@@ -102,10 +102,6 @@
   overflow: hidden;
 }
 
-.map-card__canvas {
-  overflow: hidden;
-}
-
 /* Why a documents-only map opens As documented (2026-10-20). */
 .map-card__note {
   margin: 0;
@@ -113,10 +109,6 @@
   font-size: var(--text-label);
   color: var(--ink-3);
   border-bottom: var(--line-hairline) solid var(--border);
-}
-
-.map-card__canvas--scroll {
-  overflow-x: auto;
 }
 
 /* Table view (PRD §5.7.4) */
@@ -185,4 +177,235 @@
   background: var(--danger-bg);
   color: var(--danger-text);
   font-size: var(--text-label);
+}
+
+/* R0 map viewer (DECISIONS 117): a frame that scrolls both ways, zoom, phases, find, minimap,
+   and the steps still to place. */
+.map-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-8) var(--space-16);
+  padding: var(--space-8) var(--space-16);
+  border-bottom: var(--line-hairline) solid var(--border);
+}
+.map-nav__group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+.map-nav__group [aria-pressed="true"] {
+  border-color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+.map-nav__percent {
+  min-width: 40px;
+  text-align: center;
+  font-size: var(--text-label);
+  color: var(--ink-2);
+}
+.map-nav__phases {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-width: 260px;
+}
+.map-nav__fold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.map-nav__fold legend {
+  margin-bottom: var(--space-6);
+  font-size: var(--text-label);
+  color: var(--ink-3);
+}
+.map-nav__check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: var(--text-body);
+}
+.map-nav__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+.map-find {
+  position: relative;
+  flex: 1 1 220px;
+  max-width: 320px;
+}
+.map-find__input {
+  width: 100%;
+}
+.map-find__results {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-6) var(--space-8);
+  list-style: none;
+  border: var(--line-hairline) solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.map-find__none {
+  font-size: var(--text-label);
+  color: var(--ink-3);
+}
+.map-frame {
+  position: relative;
+}
+.map-frame__scroll {
+  overflow: auto;
+  max-height: 70vh;
+}
+.map-frame__scroll:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.map-frame__mini {
+  position: absolute;
+  right: var(--space-20);
+  bottom: var(--space-20);
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+}
+.to-place {
+  padding: var(--space-12) var(--space-16);
+  border-bottom: var(--line-hairline) solid var(--border);
+  background: var(--surface-2);
+}
+.to-place__title {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+}
+.to-place__note {
+  margin: var(--space-4) 0 var(--space-8);
+  font-size: var(--text-label);
+  color: var(--ink-3);
+}
+.to-place__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.to-place__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding: var(--space-4) var(--space-8);
+  border-radius: var(--radius-control);
+}
+.to-place__item--selected {
+  outline: var(--line-outline) solid var(--ink);
+}
+.to-place__move {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+.to-place__hint {
+  font-size: var(--text-label);
+  color: var(--danger-text);
+}
+
+/* The common steps of a draft (PRD §3.21, R2b). */
+.common-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12);
+  border: var(--line-hairline) solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.common-steps__title,
+.common-steps__subtitle {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+}
+.common-steps__line,
+.common-steps__where {
+  margin: 0;
+  color: var(--ink-2);
+}
+.common-steps__list,
+.common-steps__facts {
+  margin: 0;
+  padding-left: var(--space-20);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.common-steps__candidate {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.common-steps__quote {
+  color: var(--ink-2);
+  font-size: var(--text-label);
+}
+.common-steps__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.common-steps__actions {
+  display: flex;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+}
+
+/* The review queue of a draft on common steps (PRD §3.21, R2d). */
+.review-queue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12);
+  border: var(--line-hairline) solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.review-queue__title {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+}
+.review-queue__line,
+.review-queue__detail {
+  margin: 0;
+  color: var(--ink-2);
+}
+.review-queue__list {
+  margin: 0;
+  padding-left: var(--space-20);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.review-queue__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.review-queue__item-title {
+  margin: 0;
+  font-weight: var(--weight-medium);
+  color: var(--ink);
 }

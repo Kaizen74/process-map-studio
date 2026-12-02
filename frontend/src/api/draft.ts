@@ -17,6 +17,10 @@ const enc = encodeURIComponent;
 export const startDraft = (engagementId: string) =>
   request<{ job_id: string }>(`/engagements/${enc(engagementId)}/draft`, { method: "POST" });
 
+/** Delete a stopped draft and what it read (R2e); the next draft starts from the beginning. */
+export const deleteStoppedDraft = (engagementId: string) =>
+  request<null>(`/engagements/${enc(engagementId)}/draft/stopped`, { method: "DELETE" });
+
 export const getDraft = (engagementId: string) =>
   request<DraftState>(`/engagements/${enc(engagementId)}/draft`);
 

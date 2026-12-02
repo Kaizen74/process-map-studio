@@ -37,6 +37,7 @@ def test_get_settings_defaults(client: TestClient) -> None:
         "key_set": False,
         "key_last4": "",
         "draft_cost_limit_usd": None,  # 2026-10-19: no spending limit unless Eric sets one
+        "reading_model": "claude-sonnet-5-5",  # R2a (DECISIONS 123): the reading stages' model
     }
 
 
@@ -148,3 +149,25 @@ def test_model_update_rejects_bad_effort(client: TestClient) -> None:
     )
     assert response.status_code == 422
     assert response.json()["error"]["details"]["field"] == "effort"
+
+
+def test_the_reading_model_is_chosen_kept_and_can_follow_the_drafting_model(
+    client: TestClient,
+) -> None:
+    """R2a (DECISIONS 123): a reading model for S0, S1, S3, S3b and S3c."""
+    body = {"model": "claude-opus-5-5", "effort": "high", "verifier_enabled": True}
+    chosen = client.put("/api/settings/model", json={**body, "reading_model": "claude-haiku-5-5"})
+    assert chosen.status_code == 200, chosen.text
+    assert chosen.json()["reading_model"] == "claude-haiku-5-5"
+    # Left out, it is kept.
+    assert client.put("/api/settings/model", json=body).json()["reading_model"] == (
+        "claude-haiku-5-5"
+    )
+    # Empty: read with the drafting model, whatever it is.
+    same = client.put("/api/settings/model", json={**body, "reading_model": ""})
+    assert same.json()["reading_model"] == "claude-opus-5-5"
+    moved = client.put("/api/settings/model", json={**body, "model": "claude-opus-5"})
+    assert moved.json()["reading_model"] == "claude-opus-5"
+    bad = client.put("/api/settings/model", json={**body, "reading_model": "Not a model!"})
+    assert bad.status_code == 422
+    assert bad.json()["error"]["details"]["field"] == "reading_model"

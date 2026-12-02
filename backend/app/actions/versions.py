@@ -459,21 +459,38 @@ def get_alignment_matrix(sessions: Sessions, version_id: str) -> Result[list[Ali
 
 
 def get_layout(
-    sessions: Sessions, version_id: str, view: View | None = None, show_other: bool = False
+    sessions: Sessions,
+    version_id: str,
+    view: View | None = None,
+    show_other: bool = False,
+    *,
+    fold: Sequence[str] = (),
+    aside: bool = False,
 ) -> Result[Layout]:
     """Where the UI draws the version's map (PRD §3.9): the combined map, or one view (§3.12.11),
-    optionally with the other view's steps ghosted."""
+    optionally with the other view's steps ghosted. R0 (DECISIONS 117): `aside` leaves steps with
+    no lane off the canvas and lists them in `unplaced`; `fold` draws those phases as one box
+    each, listed in `folded`."""
     with session_scope(sessions) as session:
         graph = build_graph(session, version_id, every_line=True)
     if graph is None:
         return Err(ErrorKind.NOT_FOUND, VERSION_MISSING)
     if view is None:
-        return Ok(layout.compute_layout(views.finest_level(views.combined(graph))))
-    if not show_other:
-        drawn = layout.compute_layout(views.view_graph(graph, view))
-        return Ok(drawn.model_copy(update={"view": view}))
-    drawn = layout.compute_layout(views.with_other_view(graph, view))
-    return Ok(views.mark_ghosts(drawn, graph, view))
+        drawn_graph = views.finest_level(views.combined(graph))
+    elif not show_other:
+        drawn_graph = views.view_graph(graph, view)
+    else:
+        drawn_graph = views.with_other_view(graph, view)
+    unplaced: list[str] = []
+    if aside:
+        drawn_graph, unplaced = views.set_aside_unplaced(drawn_graph)
+    drawn_graph, folded = views.fold_phases(drawn_graph, list(fold))
+    drawn = layout.compute_layout(drawn_graph)
+    if view is not None and show_other:
+        drawn = views.mark_ghosts(drawn, graph, view)
+    elif view is not None:
+        drawn = drawn.model_copy(update={"view": view})
+    return Ok(drawn.model_copy(update={"folded": folded, "unplaced": unplaced}))
 
 
 def story_types(session: Session, version_id: str) -> set[str] | None:

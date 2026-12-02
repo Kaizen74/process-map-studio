@@ -187,6 +187,54 @@ describe("Draft screen", () => {
     );
   });
 
+  it("says what a stopped draft kept, and tries again from where it stopped (R2e)", async () => {
+    const failed = job({
+      status: "failed",
+      error:
+        "Claude's answer for 'Building the map' didn't match the expected format twice. Try again, or use Copy details to report it. The facts already read and checked are kept: Try again carries on from Building the map without reading the documents again.",
+      stages: stages(["done", "done", "done", "done", "done", "failed"]),
+    });
+    const stopped = { version_id: "v1", label: "v0.1", stage: "build", stage_name: "Building the map", sources_read: 3, claims_kept: 21 };
+    const api = draftApi({ ...EMPTY, job: failed, stopped }, {
+      "POST /api/engagements/e1/draft": () => ({ status: 202, body: { job_id: "j2" } }),
+    });
+    const { container } = renderApp(PATH);
+    expect(await screen.findByText("The draft stopped at Building the map")).toBeInTheDocument();
+    const card = screen.getByRole("region", { name: "Draft v0.1 stopped at Building the map" });
+    expect(card).toHaveTextContent(
+      "Kept: what Claude read from 3 sources, with 21 checked facts. Try again carries on from Building the map; it doesn't read the documents again or pay for them twice.",
+    );
+    // One Try again (the error's); no Create draft map while a draft is stopped.
+    expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Create draft map" })).not.toBeInTheDocument();
+    expect(await seriousViolations(container)).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() =>
+      expect(api.calls.filter((c) => c.key === "POST /api/engagements/e1/draft")).toHaveLength(1),
+    );
+  });
+
+  it("deletes a stopped draft after asking, saying the next draft reads everything again (R2e)", async () => {
+    const stopped = { version_id: "v1", label: "v0.1", stage: "verify", stage_name: "Independent verification", sources_read: 1, claims_kept: 1 };
+    let state: DraftState = { ...EMPTY, job: job({ status: "failed", error: "Stopped.", stages: stages(["done", "done", "done", "done", "failed"]) }), stopped };
+    const api = draftApi(state, {
+      "GET /api/engagements/e1/draft": () => ({ body: state }),
+      "DELETE /api/engagements/e1/draft/stopped": () => {
+        state = { ...state, stopped: null, job: null };
+        return { status: 204, body: null };
+      },
+    });
+    renderApp(PATH);
+    const card = await screen.findByRole("region", { name: "Draft v0.1 stopped at Independent verification" });
+    expect(card).toHaveTextContent("what Claude read from 1 source, with 1 checked fact.");
+    fireEvent.click(within(card).getByRole("button", { name: "Delete the stopped draft…" }));
+    const dialog = screen.getByRole("dialog", { name: "Delete the stopped draft?" });
+    expect(dialog).toHaveTextContent(/reads every source again/);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(api.calls.some((c) => c.key === "DELETE /api/engagements/e1/draft/stopped")).toBe(true));
+    expect(await screen.findByRole("button", { name: "Create draft map" })).toBeInTheDocument();
+  });
+
   it("counts what was set aside for other flows and links to it (DECISIONS 85)", async () => {
     draftApi({ ...DONE, summary: { steps: 8, needs_check: 1, verified: 21, rejected: 2, open_questions: 5, scrubbed: 1,
       outside_flow: 6, outside_flow_questions: 1 } }); // prettier-ignore

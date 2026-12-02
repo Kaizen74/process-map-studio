@@ -49,3 +49,7 @@ class QualityInput(BaseModel):
     unaligned_activities: int | None = None
     #: R8: steps the system trace records; an observed step may rest on that instead of a passage.
     traced: list[str] = []
+    #: Spine mode (R2c, DECISIONS 125): the locked stages (None outside spine mode) and the stable
+    #: keys of the steps the independent check covers by risk; None when the verifier is off.
+    stage_names: list[str] | None = None
+    checked_by_risk: list[str] | None = None

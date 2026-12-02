@@ -70,6 +70,27 @@ def add_phases(
     return _add(session, Phase, phases, version_id=version_id)
 
 
+def replace_phases(
+    session: Session,
+    version_id: str,
+    phases: Sequence[PhaseRecord],
+    member_ids: Sequence[list[str]],
+) -> list[PhaseRecord]:
+    """The version's phases replaced by these, each element in `member_ids[i]` placed in phase i
+    (spine mode, DECISIONS 124: a draft's phases are its stages); the old phases are removed."""
+    old = list(session.scalars(select(Phase).where(Phase.version_id == version_id)))
+    added = _add(session, Phase, phases, version_id=version_id)
+    for record, members in zip(added, member_ids, strict=True):
+        for element in session.scalars(select(Element).where(Element.id.in_(members))):
+            element.phase_id = record.id
+    for row in old:
+        for element in session.scalars(select(Element).where(Element.phase_id == row.id)):
+            element.phase_id = None
+        session.delete(row)
+    session.flush()
+    return added
+
+
 def add_elements(
     session: Session, version_id: str, elements: Sequence[ElementRecord]
 ) -> list[ElementRecord]:

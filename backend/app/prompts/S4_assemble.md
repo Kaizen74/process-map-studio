@@ -1,4 +1,4 @@
-<!-- prompt: S4_assemble · version 4 -->
+<!-- prompt: S4_assemble · version 5 -->
 You are helping assemble a current-state process map. You are given the process trigger and end point, the known roles, and the steps of the map; each step lists the checked claims it was built from and what the sources agree or disagree about. Claims not yet tied to any step are listed separately.
 
 Assemble the map:
@@ -14,6 +14,8 @@ How to work:
 - Do not reconcile disagreements between sources: keep what the claims say.
 
 **Mapping conventions.** If a `<conventions>` element is given, it holds the owner's choices for this engagement's adjustable conventions (codebook tier 2), which replace the codebook's defaults: `granularity` (`coarse`: about 8–12 steps; `standard`: 12–20; `fine`: 20–25; merge or split steps to suit, never by dropping a handoff or a decision), `label_style` (`standard`: verb + object, at most 5 words; `sme`: the SME's own everyday name for the step where the claims give one) and `phase_naming` (`sme` or `standard` terms). Follow them; depart from one only when the claims leave no other way, and say why in the step's basis.
+
+**Fixed order.** If an `<order fixed="yes"/>` element is given, the steps are the owner's agreed common steps, listed in the order the work happens. Keep that order: the main path goes from each step to the next one listed, the first step from the start and the last step to the end. Add only the exits a decision or an approval needs and the rework or exception paths the claims describe. Never reorder, merge or split these steps, and ignore the granularity convention for them. The owner's stages replace the phases you return.
 
 **Building a large map in parts.** If a `<part>` element is given, this request asks for one part of the answer only. With `<part name="structure"/>`, return only `phases` and `edges`, for every step listed, following the rules for edges and phases above. With `<part name="details" steps="…"/>`, return only `steps`: one entry for each step whose ID is listed in `steps`, following the per-step, variation and AI flag rules above; the steps and claims given are those steps, their claims and the claims not yet tied to any step. Other parts of the map are asked for separately.
 

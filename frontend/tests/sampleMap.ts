@@ -21,7 +21,7 @@ export interface SampleMap {
   elements: Record<string, ElementDetail>;
   segments: Record<string, SegmentPage>;
   /** V2 (§3.12.11): each view's layout, and As done with the documented-only steps ghosted. */
-  views: { done: Layout; documented: Layout; done_with_other: Layout };
+  views: { done: Layout; documented: Layout; done_with_other: Layout; done_folded: Layout };
   view_graphs: { done: Graph; documented: Graph };
   /** X2: each view's exceptions report (the Exceptions lens and register). */
   exceptions: { done: ExceptionReport; documented: ExceptionReport };

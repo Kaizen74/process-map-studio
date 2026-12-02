@@ -32,6 +32,13 @@ export function UsageCard() {
             All time: {plural(data.totals.calls, "call")} ·{" "}
             <span className="mono">{groupDigits(data.totals.input_tokens)}</span> input tokens ·{" "}
             <span className="mono">{groupDigits(data.totals.output_tokens)}</span> output tokens
+            {(data.totals.cache_read_tokens ?? 0) > 0 && (
+              <>
+                {" "}
+                · <span className="mono">{groupDigits(data.totals.cache_read_tokens ?? 0)}</span> read from the cache
+                at about a tenth of the price
+              </>
+            )}
           </p>
           <div className="usage__scroll">
             <table className="usage">
@@ -43,6 +50,9 @@ export function UsageCard() {
                   <th scope="col">Model</th>
                   <th scope="col" className="usage__num">
                     Input tokens
+                  </th>
+                  <th scope="col" className="usage__num">
+                    Cached tokens
                   </th>
                   <th scope="col" className="usage__num">
                     Output tokens
@@ -60,6 +70,7 @@ export function UsageCard() {
                     <td>{aiStageName(row.stage_id)}</td>
                     <td className="mono">{row.model}</td>
                     <td className="mono usage__num">{groupDigits(row.input_tokens)}</td>
+                    <td className="mono usage__num">{groupDigits(row.cache_read_tokens ?? 0)}</td>
                     <td className="mono usage__num">{groupDigits(row.output_tokens)}</td>
                     <td className="mono usage__num">{durationLabel(row.duration_ms)}</td>
                     <td>{AI_CALL_STATUS[row.status] ?? row.status}</td>

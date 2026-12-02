@@ -155,6 +155,7 @@ def test_an_empty_draft_state_before_the_first_draft(client: TestClient) -> None
         "version": None,
         "summary": None,
         "last_refresh": None,  # 2026-09-30: what a refresh changed (API_CONTRACT → Draft)
+        "stopped": None,  # R2e (DECISIONS 127): a draft that stopped part-way
     }
 
 
@@ -342,7 +343,7 @@ def test_usage_lists_calls_newest_first_without_any_text(client: TestClient) -> 
     assert stamps == sorted(stamps, reverse=True)
     assert set(body["items"][0]) == {
         "id", "created_at", "job_id", "stage_id", "prompt_version", "model", "input_tokens",
-        "output_tokens", "duration_ms", "status",
+        "output_tokens", "duration_ms", "status", "cache_read_tokens", "cache_write_tokens",
     }  # fmt: skip
     assert body["items"][0]["status"] == "mock"
     assert "load plan" not in response.text.lower()
@@ -409,7 +410,17 @@ def test_graph_layout_and_lint_endpoints(client: TestClient) -> None:
     layout = client.get(f"/api/versions/{job['target_id']}/layout")
     assert layout.status_code == 200
     drawn = layout.json()
-    assert set(drawn) == {"view", "canvas", "lanes", "phases", "nodes", "edges"}  # V1: + view
+    # V1: + view; R0 (DECISIONS 117): + folded, unplaced
+    assert set(drawn) == {
+        "view",
+        "canvas",
+        "lanes",
+        "phases",
+        "nodes",
+        "edges",
+        "folded",
+        "unplaced",
+    }
     assert [n["id"] for n in drawn["nodes"]] == [e["id"] for e in body["elements"]]
     # The one map draws both views' steps, so it leaves out the line the translation added for a
     # single view (As done: Draft → Special loads); the lines stitched across the interviews

@@ -11,6 +11,7 @@ import {
 import { useToast } from "../../components/shell";
 import { useAnotherCountry } from "../../hooks/useEngagements";
 import { useRoles } from "../../hooks/useRoles";
+import { useSpine } from "../../hooks/useSpine";
 import { useVersions } from "../../hooks/useVersions";
 import { engagementPath } from "../../lib/engagementSteps";
 import { fieldOf, messageOf } from "../../lib/errors";
@@ -19,7 +20,9 @@ import { fieldOf, messageOf } from "../../lib/errors";
  * Map this process in another unit (2026-11-13, DECISIONS 98): a new engagement for another
  * country, started from this one's scope card, conventions and the lane names Eric leaves ticked.
  * Unlike Map another flow, no document, map, code or name to hide comes along: another unit
- * has its own sources. Offered once this engagement has a published version.
+ * has its own sources. Offered once this engagement has a published version, or a stage whose
+ * common steps are locked (R1a, DECISIONS 118): the stages and common steps come along with
+ * their codes, so the two units are mapped on the same steps.
  */
 export function AnotherCountryCard({ engagement }: { engagement: Engagement }) {
   const start = useAnotherCountry(engagement.id);
@@ -28,6 +31,8 @@ export function AnotherCountryCard({ engagement }: { engagement: Engagement }) {
   const published = versions.some(
     (v) => v.state === "published" || v.state === "superseded",
   );
+  const lockedStages = (useSpine(engagement.id).data?.stages ?? []).filter((s) => s.locked_at);
+  const ready = published || lockedStages.length > 0;
   const navigate = useNavigate();
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -91,7 +96,7 @@ export function AnotherCountryCard({ engagement }: { engagement: Engagement }) {
       title="The same process in another unit"
       description="Map this process in another unit to compare the two maps later. The new engagement starts with this scope card, conventions and lanes, and its own sources: no document, map or name crosses."
     >
-      {published ? (
+      {ready ? (
         <div>
           <Button onClick={() => setOpen(true)}>
             Map this process in another unit…
@@ -99,8 +104,9 @@ export function AnotherCountryCard({ engagement }: { engagement: Engagement }) {
         </div>
       ) : (
         <p className="field__help">
-          Publish a version of this map first: another unit starts from a
-          published map.
+          Publish a version of this map, or lock a stage&apos;s common steps,
+          first: another unit starts from a published map or from agreed
+          common steps.
         </p>
       )}
       <p className="field__help">
@@ -143,6 +149,12 @@ export function AnotherCountryCard({ engagement }: { engagement: Engagement }) {
             error={errors.name ?? null}
             help={`Left empty: ${process} — ${country.trim() || "the country"}.`}
           />
+          {lockedStages.length > 0 && (
+            <p className="field__help">
+              The stages and common steps come along with their codes:{" "}
+              {lockedStages.map((s) => s.name).join(", ")}.
+            </p>
+          )}
           {roles.length > 0 && (
             <fieldset className="role-picks">
               <legend>Lanes to bring along</legend>

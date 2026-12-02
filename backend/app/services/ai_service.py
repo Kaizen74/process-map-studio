@@ -310,7 +310,17 @@ def _send(
             client.messages.stream(
                 model=call.model,
                 max_tokens=call.max_tokens,
-                system=_system(call, system, schema),
+                # R2a (DECISIONS 123): the instructions are the same for every part of a stage, so
+                # they are cached (5 minutes); a prefix shorter than the model's minimum just
+                # isn't cached. Verified in anthropic 1.8.0: system accepts TextBlockParam with
+                # cache_control; usage has cache_read_input_tokens, cache_creation_input_tokens.
+                system=[
+                    {
+                        "type": "text",
+                        "text": _system(call, system, schema),
+                        "cache_control": {"type": "ephemeral"},
+                    }
+                ],
                 messages=messages,
                 output_config=_output_config(call, schema),
             ) as stream,
@@ -324,6 +334,8 @@ def _send(
     record.duration_ms = int((time.monotonic() - started) * 1000)
     record.input_tokens = message.usage.input_tokens
     record.output_tokens = message.usage.output_tokens
+    record.cache_read_tokens = message.usage.cache_read_input_tokens or 0
+    record.cache_write_tokens = message.usage.cache_creation_input_tokens or 0
     text = next((b.text for b in message.content if b.type == "text"), "")
     return Ok(_Raw(text=text, record=record, stop_reason=message.stop_reason or ""))
 

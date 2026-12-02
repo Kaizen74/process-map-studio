@@ -201,3 +201,185 @@
   align-items: center;
   gap: var(--space-8);
 }
+
+/* Stages and common steps (PRD §3.21, R1a). */
+.spine {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-14);
+}
+.spine__stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12);
+  border: var(--line-hairline) solid var(--border);
+  border-radius: var(--radius-control);
+}
+.spine__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+.spine__name {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+}
+.spine__status,
+.spine__meta {
+  font-size: var(--text-label);
+  color: var(--ink-2);
+}
+.spine__actions,
+.spine__step-actions {
+  display: flex;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+}
+.spine__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: var(--line-hairline) solid var(--border-soft);
+}
+.spine__step {
+  display: grid;
+  grid-template-columns: 4.5em 1fr auto;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-6) 0;
+  border-bottom: var(--line-hairline) solid var(--border-soft);
+}
+.spine__step--editing {
+  display: block;
+}
+.spine__step-error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.spine__code {
+  color: var(--ink-2);
+  font-size: var(--text-label);
+}
+.spine__label {
+  color: var(--ink);
+}
+.spine__form,
+.spine__add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+}
+.spine__add {
+  align-items: stretch;
+}
+.spine__add > .btn {
+  align-self: flex-start;
+}
+
+/* Claude proposes the common steps (PRD §3.21, R1c). */
+.proposal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding: var(--space-12);
+  border: var(--line-hairline) dashed var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+}
+.proposal__documents {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.proposal__documents legend {
+  font-size: var(--text-label);
+  color: var(--ink);
+  margin-bottom: var(--space-6);
+}
+.proposal__result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.proposal__title {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+}
+.proposal__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.proposal__name {
+  margin: 0;
+  color: var(--ink-2);
+}
+.proposal__quotes {
+  margin: var(--space-4) 0 0;
+  padding-left: var(--space-20);
+  font-size: var(--text-label);
+  color: var(--ink-2);
+}
+.proposal__checklist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* A role list per unit (PRD §3.21, R1d). */
+.unit-roles,
+.unit-roles__phrases,
+.unit-roles__families {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+}
+.unit-roles__families {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.unit-roles__title {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+}
+.unit-roles__items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+.unit-roles__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding-bottom: var(--space-8);
+  border-bottom: var(--line-hairline) solid var(--border-soft);
+}
+.unit-roles__phrase {
+  color: var(--ink);
+}
+.role-row__family {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-8);
+}

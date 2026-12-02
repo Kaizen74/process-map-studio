@@ -34,6 +34,8 @@ SETTING_DEFAULTS: Mapping[str, str] = MappingProxyType(
     {
         "ANTHROPIC_API_KEY": "",
         "ANTHROPIC_MODEL": "claude-opus-5-5",
+        # R2a (DECISIONS 123): the reading stages' model; "same" = the drafting model above.
+        "ANTHROPIC_READING_MODEL": "claude-sonnet-5-5",
         "ANTHROPIC_EFFORT": "high",
         "MOCK_CLAUDE": "0",
         "VERIFIER_ENABLED": "1",

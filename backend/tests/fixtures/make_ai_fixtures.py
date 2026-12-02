@@ -980,6 +980,7 @@ def s4_hash(sessions: Any, version_id: str) -> str:
     """The input hash of the S4 call for a version, exactly as the stage sends it."""
     from app.actions import redaction
     from app.db import session_scope
+    from app.pipeline import s2_fit
     from app.pipeline import s4_assemble as s4
     from app.pipeline.s2_canonicalise import claim_refs
     from app.pipeline.s3_calibrate import step_refs
@@ -999,6 +1000,7 @@ def s4_hash(sessions: Any, version_id: str) -> str:
             step_refs(session, version_id),
             claim_refs(session, version_id),
             elements.element_claims(session, version_id),
+            fixed_order=s2_fit.in_spine_mode(session, version.engagement_id),
         )
     return ai_service.input_hash(s4.STAGE_ID, blocks)
 
@@ -1850,6 +1852,76 @@ def write_documents_only() -> None:
         write(MOCKS, "S5_questions", s5_hash(sessions, version_id), DOCUMENTS_ONLY_S5)
 
 
+# Spine mode (R2b, DECISIONS 124): the documents-only sample with its two stages locked
+# (`fixture_engagement.SPINE`). S2_fit matches each checked claim to the common steps it describes;
+# the Load controller's job description (c8) lists three duties, so it fits three steps. Planted:
+# the Load control lead's job description (c7) fits no step and becomes a candidate; c8 is also
+# given a code that isn't in the spine (S-99), which is ignored; a match names a claim that wasn't
+# supplied (c99), also ignored. "Brief the captain" (S-07) gets no claim: it is listed under No
+# evidence yet, never drawn. The later stages reuse the documents-only answers on the same names.
+SPINE_S2_FIT: dict[str, Any] = {
+    "matches": [
+        {"claim_ref": "c1", "step_code": "S-01"}, {"claim_ref": "c2", "step_code": "S-02"},
+        {"claim_ref": "c3", "step_code": "S-03"}, {"claim_ref": "c4", "step_code": "S-05"},
+        {"claim_ref": "c5", "step_code": "S-06"}, {"claim_ref": "c6", "step_code": "S-04"},
+        {"claim_ref": "c7", "step_code": "none"}, {"claim_ref": "c8", "step_code": "S-01"},
+        {"claim_ref": "c8", "step_code": "S-03"}, {"claim_ref": "c8", "step_code": "S-06"},
+        {"claim_ref": "c8", "step_code": "S-99"}, {"claim_ref": "c99", "step_code": "S-01"},
+    ]
+}  # fmt: skip
+
+
+def s2_fit_hash(sessions: Any, version_id: str, engagement_id: str) -> str:
+    """The input hash of the S2_fit call for a version, exactly as the stage sends it."""
+    from app.actions import redaction
+    from app.db import session_scope
+    from app.pipeline import s2_canonicalise as s2
+    from app.pipeline import s2_fit
+    from app.repositories import engagements
+    from app.services import ai_service
+
+    with session_scope(sessions) as session:
+        stages = s2_fit.locked_stages(session, engagement_id)
+        refs = s2.claim_refs(session, version_id)
+        roles = engagements.list_roles(session, engagement_id)
+        terms = redaction.name_replacements(session, engagement_id)
+    return ai_service.input_hash(s2_fit.STAGE_ID, s2_fit.blocks_for(stages, refs, roles, terms))
+
+
+def write_spine() -> None:
+    """The later-stage answers for the spine-mode sample (after the draft answers exist)."""
+    with sample_app(sources=DOCUMENTS_ONLY) as (app, client, built):
+        from app.pipeline import (
+            s2_fit,
+            s3_calibrate,
+            s3b_verify,
+            s3c_sensemaking,
+            s4_assemble,
+        )
+        from tests import fixture_engagement
+
+        fixture_engagement.build_spine(client, built.engagement_id)
+        version_id = draft_version(app, client, built)
+        sessions = app.state.sessions
+        write(MOCKS, "S2_fit", s2_fit_hash(sessions, version_id, built.engagement_id),
+              SPINE_S2_FIT)  # fmt: skip
+        run_stage(app, s2_fit.fit, version_id)
+        refs = step_ref_by_label(sessions, version_id)
+        answers = documents_only_s3(refs)
+        for key, digest in s3_hashes(sessions, version_id, built.sources).items():
+            write(MOCKS, "S3_calibrate", digest, answers.get(key, S3_EMPTY))
+        run_stage(app, s3_calibrate.calibrate, version_id)
+        for _label, (digest, count) in s3b_hashes(sessions, version_id).items():
+            write(MOCKS, "S3b_verify", digest, verdicts(count))
+        run_stage(app, s3b_verify.verify, version_id)
+        run_stage(app, s3_calibrate.ground_in_claims, version_id)
+        run_stage(app, s3c_sensemaking.sense, version_id)
+        write(MOCKS, "S4_assemble", s4_hash(sessions, version_id), documents_only_s4(refs))
+        run_stage(app, s4_assemble.assemble, version_id)
+        run_stage(app, s2_fit.apply_stages, version_id)
+        write(MOCKS, "S5_questions", s5_hash(sessions, version_id), DOCUMENTS_ONLY_S5)
+
+
 # The diagram sample (2026-10-28, from Eric's cargo manual): `process_flow_diagram.pdf` alone, a
 # process-flow page whose boxed stages each carry their team's label (passages p2-p6, each box
 # with its label in front; the page header "Document ID … Page 1 of 3" is on every page, so it is
@@ -2177,6 +2249,7 @@ def main() -> None:
     write_interview_only()
     write_documents_only()
     write_diagram()
+    write_spine()
     write_gap()
     write_reality()
     print(
@@ -2195,5 +2268,7 @@ if __name__ == "__main__":
         write_diagram()
     elif sys.argv[1:] == ["reality"]:  # only the Reality fixture's intent answers (A.12)
         write_reality()
+    elif sys.argv[1:] == ["spine"]:  # only the spine-mode sample's answers (R2b, DECISIONS 124)
+        write_spine()
     else:
         main()

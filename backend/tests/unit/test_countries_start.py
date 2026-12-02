@@ -177,8 +177,9 @@ def test_map_this_process_in_another_country_needs_a_published_map(drafted: Draf
     url = f"/api/engagements/{eid}/another-country"
     early = client.post(url, json={"country": "Belmar"})
     assert early.status_code == 409
-    assert said(early) == (
-        "Publish a version of this engagement first: another unit starts from a published map."
+    assert said(early) == (  # R1a (DECISIONS 118): a locked stage is the other way to start
+        "Publish a version of this engagement, or lock a stage's common steps, first: another unit "
+        "starts from either."
     )
     confirm_all(drafted)
     assert publish(drafted).status_code == 200

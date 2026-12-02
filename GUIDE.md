@@ -284,6 +284,61 @@ A typical engagement, start to finish (each step has its own section above):
 9. After the SME session, **Reopen as new draft** on **Published**, make the changes and publish the next version.
 
 ## What changed recently
+- 2026-12-02: **A draft that stops part-way keeps what it read** (R2e):
+  - If drafting stops (for example at Building the map), the Draft screen says "Draft v0.1 stopped at Building the map" and what was kept.
+  - **Try again** carries on from that stage. It doesn't read your documents again, so you don't pay for the reading twice.
+  - A stopped draft can't be reviewed or published. **Delete the stopped draft** removes it; the next draft then reads everything again.
+  - If you add or remove a source, or lock or unlock stages, before trying again, the draft starts over from the beginning.
+- 2026-12-02: **A review queue for drafts on common steps** (R2d):
+  - Review shows a **Review queue**: at most 20 things that need you, the most important first. Unclear decision rights come first, then sources that disagree on who does a step, common steps with no evidence yet, facts that fit no common step, partly supported steps and steps with thin evidence. Each opens its step.
+  - When the queue is dealt with, **Confirm the remaining n steps** under What to do next confirms the steps that raised nothing, in one go. Nothing is confirmed until you press it.
+  - Validation questions about steps are capped at 15, most important first. A common step no source describes gets a question of its own.
+- 2026-12-01: **Drafts on common steps: order, checks and limits** (R2c):
+  - The map keeps your common steps in the order you agreed; Claude adds only the exits of decisions and approvals and the rework paths the sources describe.
+  - The independent check now looks at every decision and approval and a fixed tenth of the other steps, which costs less. The quality card's **Checked by risk** line says what was checked.
+  - The quality card's **Stage limits** check blocks publishing if a stage has more than 6 lanes or the value stream has more than 7 stages. A value stream now holds at most 7 stages on Setup.
+- 2026-12-01: **Drafts built on your common steps** (R2b):
+  - Once a stage's common steps are locked (Setup), **Draft** builds the map from them: each step on the map is one of your common steps, with its name, kind and code, and each stage is a phase. Claude reads only the sections you marked Read and says which common step each fact belongs to; the lanes come from your role list only.
+  - On **Review**, the **Common steps** panel says how many are on the map. A common step no source describes is listed under **No evidence yet**; it is drawn once a source describes it.
+  - **Facts that fit no common step** are listed with their source. For each group choose **A new common step** (added to the stage, drawn at the next refresh), **Detail of a step on the map** (they become that step's evidence) or **Out of scope** (listed under Outside this flow).
+  - Engagements without a locked stage draft as before.
+- 2026-12-01: **Two models and cheaper repeated instructions** (R2a), in Settings → **Model**:
+  - **Reading model** (Claude Sonnet 5.5 at first) reads your sources, compares them and checks each fact. **Drafting model** (Claude Opus 5.5) builds the map, its questions and plain words. Choose **Same as the drafting model** to use one model for everything.
+  - The instructions Claude gets are now kept in Anthropic's prompt cache for a few minutes, so the later parts of a draft pay much less for them. **AI usage** shows the cached tokens.
+  - A refresh check now also says when the reading model changed since a draft was made.
+- 2026-12-01: **A role list per unit** (R1d), on Setup:
+  - Each lane on **Roles and lanes** has a **Role family** box: type its Org Modeling code (for example RF-03), so the same code is the same lane in every unit.
+  - Or, on the new **Role list** card, click **Import role families from Org Modeling…** and choose the unit's return file from Org Modeling. Tick the families that are this unit's lanes and click **Import**. Lanes named like a family are linked to it; the others are added.
+  - **Lanes from this list only** (switched on by the import) stops a draft adding lanes from whatever words a document uses. A step whose role isn't on the list waits under **To place** on Review.
+  - The words the sources used appear under **Words to map to a lane**. Choose the lane and click **Map** once: later drafts understand those words, and the waiting steps move into the lane. **Not a role: dismiss** stops listing them.
+  - A unit started from this one keeps the family codes and the switch.
+- 2026-12-01: **Claude proposes the common steps** (R1c), on Setup:
+  - Under a stage that isn't locked, click **Ask Claude to propose steps…**.
+  - Tick one to three documents (for example two or three units' SOPs, uploaded to this engagement). Claude reads only the sections you marked Read on Sources, and only those linked to this stage when there are any.
+  - Optionally type industry milestones to check, separated by commas (for example RCS, FOH). Claude says which the documents mention; it never adds a step for them.
+  - Before you start, the panel shows the most it can cost. Click **Propose steps**; it usually takes under a minute.
+  - Each proposed step shows the quotes it rests on. Steps whose quotes aren't found in the documents are left out and counted.
+  - Tick the steps you want and click **Add the ticked steps**. Edit them as usual, then lock the stage.
+- 2026-12-01: **Choose what to read in a document** (R1b), on Sources:
+  - Open a document (an SOP, manual or job description) to see **What to read in this document**: its sections and appendices with their pages. Flowcharts are marked **Flowchart**.
+  - For each section choose **Read**, **Reference only** (lists and tables such as permit codes or charges) or **Leave out**. **Use the suggestions** fills them in for you to check.
+  - Click **Save what to read**. The next draft reads only the sections marked Read, so it is quicker and cheaper; the cost estimate on Draft drops to match.
+  - If you've added stages on Setup, you can link a section to its stage.
+  - Until you save, the whole document is read, as before. **Read the whole document** goes back to that.
+  - In the passages below, text from sections you didn't mark Read says **Not read**.
+- 2026-12-01: **Stages and common steps** (R1a), on Setup:
+  - Add the **stages** of the value stream (for example Accept & Secure, Build & Load), each with when it starts and ends.
+  - Under each stage, list its **common steps**: the same short list (at most 15) every unit is mapped on.
+  - Once the list is agreed, click **Lock the common steps…**. Each step gets its code (S-01, S-02 …), which never changes and travels to the other units and apps. After the lock you can rename a step or add a new one at the end, but not remove or reorder them.
+  - After the lock, a step only one unit does can be added with **Only in** ticked.
+  - **The same process in another unit** now works as soon as one stage is locked: the new unit starts with the same stages, steps and codes.
+- 2026-12-01: **A map you can move around** (R0):
+  - The map now sits in a frame that **scrolls both ways**.
+  - **Fit width**, **Whole map** and **100%** sit above it, with **−** and **+** to zoom in steps; the level shows between them. Click the map frame, then use the arrow keys to scroll and + or − to zoom.
+  - A small **minimap** in the corner shows where you are on a large map; click it to jump there.
+  - **Phases** folds a phase into one box, or **Focus on one phase** shows just that phase; click a folded box to open it again.
+  - **Find a step** takes a name or a code such as S-07.
+  - Steps no source gives a role for are listed under **To place** above the map, not in a "No lane" row. Choose each one's lane and click **Place**.
 - 2026-11-30: **Large maps are built in parts.** A map with more than 12 steps (for example a long SOP at fine detail) is no longer built from one very long answer, which could be cut off: Claude first sets out the order of the steps, then fills in their details a few steps at a time. If one step's details still can't be read, the step stays on the map without them (RACI, times) for you to fill in on Review. When drafting stops, the message now says what happened, for example "was too long and was cut off".
 - 2026-11-27: **Reading your SOPs more accurately** (after your Section 04 Acceptance test):
   - **Long PDF manuals** are read without the repeated page header and footer, the contents list or stray bullet marks; broken sentences are joined; each part sent to Claude follows the manual's own sections. Upload a manual again to have it read this way.

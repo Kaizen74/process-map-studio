@@ -60,6 +60,7 @@ def update_model(request: Request, body: ModelUpdate) -> SettingsView:
             body.effort,
             body.verifier_enabled,
             sessions=request.app.state.sessions,
+            reading=body.reading_model,
         )
     )
 

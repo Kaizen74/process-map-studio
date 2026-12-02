@@ -16,6 +16,21 @@ export type Handler = (body: unknown, url: string) => FakeResponse;
 /** Steps and versions have no pictures unless a test gives them some (phase P8). */
 // An engagement made without a hand-off has nothing to test (DECISIONS 95).
 const NO_TESTING = /^GET \/api\/engagements\/[^/]+\/testing$/;
+// An engagement has no stages until a test gives it some (R1a; DECISIONS 118).
+const NO_SPINE = /^GET \/api\/engagements\/[^/]+\/spine$/;
+// A version is not drafted on common steps unless a test says so (R2b; DECISIONS 124).
+const NO_COMMON_STEPS = /^GET \/api\/versions\/[^/]+\/common-steps$/;
+// A version has no review queue unless a test says so (R2d; DECISIONS 126).
+const NO_REVIEW_QUEUE = /^GET \/api\/versions\/[^/]+\/review-queue$/;
+// No role list choices or phrases unless a test gives some (R1d; DECISIONS 121).
+const NO_ROLE_LIST = /^GET \/api\/engagements\/[^/]+\/role-list$/;
+// A document has no sections to choose unless a test gives it some (R1b; DECISIONS 119).
+const NO_OUTLINE = /^GET \/api\/sources\/[^/]+\/outline$/;
+const EMPTY_OUTLINE = {
+  chosen: false,
+  sections: [],
+  totals: { sections: 0, read: 0, reference: 0, out: 0, pages: 0, pages_read: 0, characters: 0, characters_read: 0 },
+};
 const NO_PICTURES = /^GET \/api\/(elements|versions)\/[^/]+\/images$/;
 // A draft's Review asks what is left before publishing (2026-10-28): the sample's, from the backend.
 const NEXT_STEPS = /^GET \/api\/versions\/[^/]+\/next-steps$/;
@@ -116,7 +131,17 @@ export function fakeApi(routes: Record<string, Handler>) {
       ? handler(body, url)
       : NO_PICTURES.test(key) || NO_TESTING.test(key)
         ? { body: [] }
-        : NEXT_STEPS.test(key)
+        : NO_SPINE.test(key)
+          ? { body: { stages: [], max_steps: 15, codes_from: 1 } }
+          : NO_COMMON_STEPS.test(key)
+          ? { body: { spine_mode: false, stages: [], no_evidence: 0, candidates: [] } }
+          : NO_REVIEW_QUEUE.test(key)
+          ? { body: { spine_mode: false, total: 0, limit: 20, items: [], rejected_claims: 0 } }
+          : NO_ROLE_LIST.test(key)
+          ? { body: { lanes_from_list: false, families_linked: 0, phrases: [] } }
+          : NO_OUTLINE.test(key)
+          ? { body: { source_id: key.split("/")[3], ...EMPTY_OUTLINE } }
+          : NEXT_STEPS.test(key)
           ? { body: SAMPLE.next_steps }
           : OUTSIDE_FLOW.test(key)
             ? { body: { items: [], questions: [], total: 0 } }

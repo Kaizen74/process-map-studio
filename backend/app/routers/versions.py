@@ -43,9 +43,19 @@ def get_graph(request: Request, version_id: str, view: View | None = None) -> Gr
 
 @router.get("/versions/{version_id}/layout")
 def get_layout(
-    request: Request, version_id: str, view: View | None = None, show_other: bool = False
+    request: Request,
+    version_id: str,
+    view: View | None = None,
+    show_other: bool = False,
+    fold: str = "",
+    aside: bool = False,
 ) -> Layout:
-    return unwrap(versions.get_layout(request.app.state.sessions, version_id, view, show_other))
+    phases = [p for p in fold.split(",") if p.strip()]
+    return unwrap(
+        versions.get_layout(
+            request.app.state.sessions, version_id, view, show_other, fold=phases, aside=aside
+        )
+    )
 
 
 @router.get("/versions/{version_id}/alignment-matrix")

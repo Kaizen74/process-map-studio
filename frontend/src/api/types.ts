@@ -32,6 +32,8 @@ export interface Settings {
   draft_cost_limit_usd: number | null;
   key_set: boolean;
   key_last4: string;
+  /** R2a (DECISIONS 123): the model the reading stages use (the drafting model when none is set). */
+  reading_model?: string;
 }
 
 export interface WebSearchTest {
@@ -64,6 +66,8 @@ export interface ModelUpdate {
   model: string;
   effort: string;
   verifier_enabled: boolean;
+  /** R2a: a model ID, or "" to read with the drafting model; left out, it is kept. */
+  reading_model?: string;
 }
 
 /** Codebook tier 2 settings Eric chooses per engagement (PRD Appendix E, §5.4 Setup; C7a). */
@@ -292,6 +296,8 @@ export interface Role {
   lane_order: number | null;
   /** DECISIONS 113: the Capability Compass role this lane is (RL-014); null when not linked. */
   compass_role_ref?: string | null;
+  /** DECISIONS 121: the Org Modeling role family this lane is (RF-03); null when not linked. */
+  family_ref?: string | null;
 }
 
 export interface RoleCreate {
@@ -301,7 +307,7 @@ export interface RoleCreate {
 }
 
 export type RolePatch = Partial<
-  Pick<Role, "name" | "aliases" | "is_system" | "compass_role_ref">
+  Pick<Role, "name" | "aliases" | "is_system" | "compass_role_ref" | "family_ref">
 > & { lane_order?: number };
 
 export interface Source {
@@ -412,6 +418,8 @@ export interface Segment {
   question_id?: string | null;
   /** Not cited, but a claim or question set aside as another flow's cites it (DECISIONS 94). */
   other_flow?: boolean;
+  /** In a section marked Reference only or Leave out: a draft doesn't read it (DECISIONS 119). */
+  not_read?: boolean;
 }
 
 export interface SegmentPage {
@@ -475,7 +483,8 @@ export interface Job {
     | "event_log_alignment"
     | "intent_extract"
     | "intent_compare"
-    | "country_match";
+    | "country_match"
+    | "spine_proposal";
   target_id: string | null;
   status: JobStatus;
   stage: string;
@@ -570,6 +579,17 @@ export interface DraftState {
   version: Version | null;
   summary: DraftSummary | null;
   last_refresh?: RefreshChanges | null;
+  /** A draft that stopped part-way and kept what it read (R2e; DECISIONS 127). */
+  stopped?: StoppedDraft | null;
+}
+
+export interface StoppedDraft {
+  version_id: string;
+  label: string;
+  stage: string;
+  stage_name: string;
+  sources_read: number;
+  claims_kept: number;
 }
 
 export interface AiUsageRow {
@@ -583,11 +603,20 @@ export interface AiUsageRow {
   output_tokens: number;
   duration_ms: number;
   status: "ok" | "error" | "mock";
+  /** R2a (DECISIONS 123): tokens read from and written to the prompt cache. */
+  cache_read_tokens?: number;
+  cache_write_tokens?: number;
 }
 
 export interface AiUsage {
   items: AiUsageRow[];
-  totals: { calls: number; input_tokens: number; output_tokens: number };
+  totals: {
+    calls: number;
+    input_tokens: number;
+    output_tokens: number;
+    cache_read_tokens?: number;
+    cache_write_tokens?: number;
+  };
 }
 
 // --- The map as a graph (API_CONTRACT.md → Draft: graph, lint) — phase P4 ------------------

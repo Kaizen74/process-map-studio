@@ -19,8 +19,9 @@ export interface MapToolbarProps {
   onAsView?: (view: AsView) => void;
   showOther?: boolean;
   onShowOther?: (show: boolean) => void;
-  zoom: Zoom;
-  onZoom: (zoom: Zoom) => void;
+  /** Fit | 100% here; omitted where the map draws its own zoom controls (R0, MapViewer). */
+  zoom?: Zoom;
+  onZoom?: (zoom: Zoom) => void;
   steps: number;
   lanes: number;
   phases: number;
@@ -104,7 +105,7 @@ export function MapToolbar({
         <span className={large ? "map-toolbar__counts map-toolbar__counts--large" : "map-toolbar__counts"}>
           {large ? `${counts}. Large map: consider splitting by phase` : counts}
         </span>
-        {map && <SegmentedControl label="Zoom" options={ZOOMS} value={zoom} onChange={onZoom} />}
+        {map && zoom && onZoom && <SegmentedControl label="Zoom" options={ZOOMS} value={zoom} onChange={onZoom} />}
         {(onAddStep || onRefresh) && (
           <div className="popover-anchor">
             <Button aria-expanded={more} onClick={() => setMore(!more)}>

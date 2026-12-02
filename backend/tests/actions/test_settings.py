@@ -36,6 +36,7 @@ def test_defaults_when_nothing_is_set(settings_config: AppConfig) -> None:
         default_timezone="Asia/Singapore",
         key_set=False,
         key_last4="",
+        reading_model="claude-sonnet-5-5",  # R2a (DECISIONS 123)
     )
 
 

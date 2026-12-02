@@ -15,7 +15,17 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Float, ForeignKey, Integer, String, Text, false
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    false,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 ID = String(36)
@@ -83,6 +93,8 @@ class Engagement(Row):
     # No foreign key: roles already point at engagements (no cycle); the role check guards it.
     process_owner_role_id: Mapped[str | None] = mapped_column(ID, nullable=True)
     process_owner_other: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # 0031 (DECISIONS 121): a draft makes no lane from a phrase; Eric maps unknown phrases once.
+    lanes_from_list: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class Source(Row):
@@ -114,6 +126,8 @@ class Source(Row):
     error: Mapped[str] = mapped_column(Text, default="")
     # PDF pages with almost no text, to be read by OCR (S0) from phase P3.
     ocr_pages: Mapped[list[int]] = mapped_column(JSON, default=list)
+    # 0029 (DECISIONS 119): pages read box by box as a process-flow diagram; null if read before.
+    diagram_pages: Mapped[list[int] | None] = mapped_column(JSON, nullable=True)
 
 
 class SourceSegment(Row):
@@ -153,6 +167,75 @@ class OwnerProbe(Row):
     engagement_id: Mapped[str] = fk("engagements.id")
     text: Mapped[str] = mapped_column(Text)
     about: Mapped[str] = mapped_column(Text, default="")
+
+
+class ValueStreamStage(Row):
+    """A stage of the engagement's value stream (0028; DECISIONS 118): L2, in order. Once
+    `locked_at` is set its common steps have codes and are never removed or recoded."""
+
+    __tablename__ = "value_stream_stages"
+    engagement_id: Mapped[str] = fk("engagements.id")
+    name: Mapped[str] = mapped_column(Text)
+    sort_order: Mapped[int] = mapped_column(Integer)
+    starts_when: Mapped[str] = mapped_column(Text, default="")
+    ends_when: Mapped[str] = mapped_column(Text, default="")
+    locked_at: Mapped[str | None] = mapped_column(String(32), nullable=True)
+
+
+class SpineStep(Row):
+    """A common step of a stage (0028; DECISIONS 118): L3, in order; `code` (S-nn) from the
+    engagement's code register at the lock; `local_to` names the one unit it belongs to."""
+
+    __tablename__ = "spine_steps"
+    stage_id: Mapped[str] = fk("value_stream_stages.id")
+    name: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(String(16))
+    sort_order: Mapped[int] = mapped_column(Integer)
+    milestone: Mapped[str] = mapped_column(Text, default="")
+    local_to: Mapped[str] = mapped_column(Text, default="")
+    code: Mapped[str | None] = mapped_column(String(16), nullable=True)
+
+
+class SectionChoice(Row):
+    """What to read in a document (0029; DECISIONS 119): Eric's choice for one top-level section
+    (include, reference or out) and the stage a read section belongs to. No row for a source
+    means the whole document is read."""
+
+    __tablename__ = "section_choices"
+    __table_args__ = (
+        UniqueConstraint("source_id", "section_key", name="uq_section_choices_source_key"),
+    )
+    source_id: Mapped[str] = fk("sources.id")
+    section_key: Mapped[str] = mapped_column(Text)
+    use: Mapped[str] = mapped_column(String(16))
+    stage_id: Mapped[str | None] = opt_fk("value_stream_stages.id")
+
+
+class SpineProposal(Row):
+    """Claude's proposal of a stage's common steps (0030; DECISIONS 120): the checked steps with
+    their quotes, the checklist and the documents read (`payload`), the model and instruction
+    version that made it, and the step numbers Eric has added to the stage (`used`)."""
+
+    __tablename__ = "spine_proposals"
+    stage_id: Mapped[str] = fk("value_stream_stages.id")
+    job_id: Mapped[str] = mapped_column(ID)
+    model: Mapped[str] = mapped_column(Text, default="")
+    instructions: Mapped[str] = mapped_column(Text, default="")
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON)
+    used: Mapped[list[int]] = mapped_column(JSON, default=list)
+
+
+class SpineCandidate(Row):
+    """Checked claims of a draft that fit no common step (0033; DECISIONS 124), grouped by source
+    section. `status`: open, new_step, detail or out; `resolution` says what Eric chose."""
+
+    __tablename__ = "spine_candidates"
+    version_id: Mapped[str] = fk("map_versions.id")
+    source_id: Mapped[str | None] = opt_fk("sources.id")
+    section: Mapped[str] = mapped_column(Text, default="")
+    claim_ids: Mapped[list[str]] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(16))
+    resolution: Mapped[str] = mapped_column(Text, default="")
 
 
 class TestingItem(Row):
@@ -226,6 +309,24 @@ class Role(Row):
     lane_order: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # DECISIONS 113 (0026): the Capability Compass role this lane is (RL-014), from the hand-off.
     compass_role_ref: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # DECISIONS 121 (0031): the Org Modeling role family this lane is (RF-03), in every unit.
+    family_ref: Mapped[str | None] = mapped_column(String(16), nullable=True)
+
+
+class RolePhrase(Row):
+    """A phrase a source uses for a role that isn't on the role list (0031; DECISIONS 121):
+    mapped once by Eric to a lane (and kept as its alias), or dismissed. `step_keys`: the steps
+    of draft `version_id` that waited for it."""
+
+    __tablename__ = "role_phrases"
+    __table_args__ = (UniqueConstraint("engagement_id", "phrase_key", name="uq_role_phrases_key"),)
+    engagement_id: Mapped[str] = fk("engagements.id")
+    phrase: Mapped[str] = mapped_column(Text)
+    phrase_key: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16))
+    role_id: Mapped[str | None] = opt_fk("roles.id")
+    version_id: Mapped[str | None] = mapped_column(ID, nullable=True)
+    step_keys: Mapped[list[str]] = mapped_column(JSON, default=list)
 
 
 # --- Versions and the map ------------------------------------------------------------------
@@ -247,6 +348,9 @@ class MapVersion(Row):
     system_traces: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)  # 0013
     # 0027: file names of sources deleted after this version was drafted from them.
     removed_sources: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
+    # 0034 (R2e): the parts of a draft run that finished, and the stage a stopped draft stopped at.
+    done_units: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
+    stopped_stage: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
 
 class Claim(Row):
@@ -508,6 +612,9 @@ class AiCall(Row):
     status: Mapped[str] = mapped_column(String(16))
     input_hash: Mapped[str] = mapped_column(String(64), default="")
     web_searches: Mapped[int] = mapped_column(Integer, default=0)
+    # 0032 (DECISIONS 123): prompt caching; input_tokens counts only the uncached rest.
+    cache_read_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    cache_write_tokens: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 # --- Gap analysis (PRD §3.11) --------------------------------------------------------------

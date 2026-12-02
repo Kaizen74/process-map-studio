@@ -38,6 +38,17 @@ PRD_TABLES = {
     "country_differences",
     # Eric's own suggested probes (migration 0025, DECISIONS 113).
     "owner_probes",
+    # Stages and common steps (migration 0028, DECISIONS 118).
+    "value_stream_stages",
+    "spine_steps",
+    # What to read in a document (migration 0029, DECISIONS 119).
+    "section_choices",
+    # Claude's proposals of common steps (migration 0030, DECISIONS 120).
+    "spine_proposals",
+    # Phrases a source uses for a role not on the role list (migration 0031, DECISIONS 121).
+    "role_phrases",
+    # Facts that fit no common step (migration 0033, DECISIONS 124).
+    "spine_candidates",
 }  # fmt: skip
 # Tables added after 0001 that the PRD table doesn't list (see DECISIONS.md).
 # 0004: the sources each draft was made from; 0008: the leadership view's decision lines.
@@ -577,3 +588,127 @@ def test_downgrade_of_0027_removes_only_the_removed_sources(migrated: Path) -> N
     assert before - columns() == {"removed_sources"}
     db.upgrade(migrated)
     assert "removed_sources" in columns()
+
+
+def test_downgrade_of_0028_removes_only_the_stages_and_common_steps(migrated: Path) -> None:
+    def tables() -> set[str]:
+        engine = db.make_engine(migrated)
+        found = set(inspect(engine).get_table_names())
+        engine.dispose()
+        return found
+
+    db.downgrade(migrated, "0028")
+    before = tables()
+    db.downgrade(migrated, "0027")
+    assert before - tables() == {"value_stream_stages", "spine_steps"}
+    db.upgrade(migrated)
+    assert {"value_stream_stages", "spine_steps"} <= tables()
+
+
+def test_downgrade_of_0029_removes_only_the_section_choices_and_diagram_pages(
+    migrated: Path,
+) -> None:
+    def shape() -> tuple[set[str], set[str]]:
+        engine = db.make_engine(migrated)
+        inspector = inspect(engine)
+        found = (
+            set(inspector.get_table_names()),
+            {c["name"] for c in inspector.get_columns("sources")},
+        )
+        engine.dispose()
+        return found
+
+    db.downgrade(migrated, "0029")
+    tables, columns = shape()
+    db.downgrade(migrated, "0028")
+    fewer_tables, fewer_columns = shape()
+    assert tables - fewer_tables == {"section_choices"}
+    assert columns - fewer_columns == {"diagram_pages"}
+    db.upgrade(migrated)
+    db.downgrade(migrated, "0029")
+    assert shape() == (tables, columns)
+
+
+def test_downgrade_of_0030_removes_only_the_proposals(migrated: Path) -> None:
+    def tables() -> set[str]:
+        engine = db.make_engine(migrated)
+        found = set(inspect(engine).get_table_names())
+        engine.dispose()
+        return found
+
+    db.downgrade(migrated, "0030")
+    before = tables()
+    db.downgrade(migrated, "0029")
+    assert before - tables() == {"spine_proposals"}
+    db.upgrade(migrated)
+    db.downgrade(migrated, "0030")
+    assert tables() == before
+
+
+def test_downgrade_of_0031_removes_only_the_role_list_additions(migrated: Path) -> None:
+    def shape() -> tuple[set[str], set[str], set[str]]:
+        engine = db.make_engine(migrated)
+        inspector = inspect(engine)
+        found = (
+            set(inspector.get_table_names()),
+            {c["name"] for c in inspector.get_columns("roles")},
+            {c["name"] for c in inspector.get_columns("engagements")},
+        )
+        engine.dispose()
+        return found
+
+    db.downgrade(migrated, "0031")  # step back from this migration only
+    tables, roles, engagements = shape()
+    db.downgrade(migrated, "0030")
+    fewer = shape()
+    assert tables - fewer[0] == {"role_phrases"}
+    assert roles - fewer[1] == {"family_ref"}
+    assert engagements - fewer[2] == {"lanes_from_list"}
+    db.upgrade(migrated)
+    db.downgrade(migrated, "0031")
+    assert shape() == (tables, roles, engagements)
+
+
+def test_downgrade_of_0032_removes_only_the_cache_columns(migrated: Path) -> None:
+    def columns() -> set[str]:
+        engine = db.make_engine(migrated)
+        found = {c["name"] for c in inspect(engine).get_columns("ai_calls")}
+        engine.dispose()
+        return found
+
+    db.downgrade(migrated, "0032")
+    before = columns()
+    db.downgrade(migrated, "0031")
+    assert before - columns() == {"cache_read_tokens", "cache_write_tokens"}
+    db.upgrade(migrated)
+    assert columns() == before
+
+
+def test_downgrade_of_0033_removes_only_the_candidates(migrated: Path) -> None:
+    def tables() -> set[str]:
+        engine = db.make_engine(migrated)
+        found = set(inspect(engine).get_table_names())
+        engine.dispose()
+        return found
+
+    db.downgrade(migrated, "0033")  # later migrations exist: step from this one
+    before = tables()
+    db.downgrade(migrated, "0032")
+    assert before - tables() == {"spine_candidates"}
+    db.upgrade(migrated)
+    assert tables() == before
+
+
+def test_downgrade_of_0034_removes_only_the_stopped_draft_columns(migrated: Path) -> None:
+    def columns() -> set[str]:
+        engine = db.make_engine(migrated)
+        found = {c["name"] for c in inspect(engine).get_columns("map_versions")}
+        engine.dispose()
+        return found
+
+    db.downgrade(migrated, "0034")
+    before = columns()
+    db.downgrade(migrated, "0033")
+    assert before - columns() == {"done_units", "stopped_stage"}
+    db.upgrade(migrated)
+    assert columns() == before

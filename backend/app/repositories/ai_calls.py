@@ -42,6 +42,8 @@ def recent(session: Session, limit: int) -> list[AiUsageRow]:
             output_tokens=r.output_tokens,
             duration_ms=r.duration_ms,
             status=r.status,
+            cache_read_tokens=r.cache_read_tokens,
+            cache_write_tokens=r.cache_write_tokens,
         )
         for r in rows
     ]
@@ -53,18 +55,23 @@ def totals(session: Session) -> dict[str, int]:
             func.count(),
             func.coalesce(func.sum(AiCall.input_tokens), 0),
             func.coalesce(func.sum(AiCall.output_tokens), 0),
+            func.coalesce(func.sum(AiCall.cache_read_tokens), 0),
+            func.coalesce(func.sum(AiCall.cache_write_tokens), 0),
         )
     ).one()
-    return {"calls": row[0], "input_tokens": row[1], "output_tokens": row[2]}
+    return {"calls": row[0], "input_tokens": row[1], "output_tokens": row[2],
+            "cache_read_tokens": row[3], "cache_write_tokens": row[4]}  # fmt: skip
 
 
 def real_usage_by_job(
     session: Session, job_types: tuple[str, ...], limit: int
 ) -> list[tuple[str | None, int, int]]:
     """(target ID, input tokens, output tokens) of the latest finished jobs of these types that
-    made real calls, newest first. Mock calls (status "mock") never count."""
+    made real calls, newest first. Mock calls (status "mock") never count. Input tokens include
+    those read from or written to the prompt cache (R2a): all of them were sent."""
+    sent = AiCall.input_tokens + AiCall.cache_read_tokens + AiCall.cache_write_tokens
     rows = session.execute(
-        select(Job.target_id, func.sum(AiCall.input_tokens), func.sum(AiCall.output_tokens))
+        select(Job.target_id, func.sum(sent), func.sum(AiCall.output_tokens))
         .join(AiCall, AiCall.job_id == Job.id)
         .where(Job.type.in_(job_types), Job.status == "done", AiCall.status == "ok")
         .group_by(Job.id)

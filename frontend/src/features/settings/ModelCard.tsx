@@ -26,6 +26,10 @@ export function ModelCard({ settings }: { settings: Settings }) {
   const [model, setModel] = useState(settings.model);
   const [effort, setEffort] = useState(settings.effort);
   const [verifier, setVerifier] = useState(settings.verifier_enabled);
+  // R2a (DECISIONS 123): "" reads with the drafting model.
+  const [reading, setReading] = useState(
+    !settings.reading_model || settings.reading_model === settings.model ? "" : settings.reading_model,
+  );
   const [error, setError] = useState<string | null>(null);
 
   const models = choices.data?.models ?? [];
@@ -40,13 +44,16 @@ export function ModelCard({ settings }: { settings: Settings }) {
   function onSave() {
     setError(null);
     save.mutate(
-      { model, effort, verifier_enabled: verifier },
+      { model, effort, verifier_enabled: verifier, reading_model: reading },
       { onSuccess: () => toast("Model settings saved."), onError: (e) => setError(messageOf(e)) },
     );
   }
 
   return (
-    <Card title="Model" description="Which Claude model drafts and checks your maps.">
+    <Card
+      title="Model"
+      description="Which Claude models read your sources and draft your maps. A cheaper reading model keeps drafts affordable; the drafting model builds the map."
+    >
       <div className="settings-form">
         {choices.isPending && (
           <div className="stack" aria-busy="true">
@@ -66,13 +73,29 @@ export function ModelCard({ settings }: { settings: Settings }) {
           <>
             {choices.data.message && <p className="inline-note">{choices.data.message}</p>}
             <SelectField
-              label="Model"
+              label="Drafting model"
               value={model}
               onChange={onModelChange}
               options={models.map((m) => ({
                 value: m.id,
                 label: m.display_name === m.id ? m.id : `${m.display_name} (${m.id})`,
               }))}
+            />
+            <SelectField
+              label="Reading model"
+              value={reading}
+              onChange={setReading}
+              options={[
+                { value: "", label: "Same as the drafting model" },
+                ...models
+                  .filter((m) => m.id !== model)
+                  .map((m) => ({
+                    value: m.id,
+                    label: m.display_name === m.id ? m.id : `${m.display_name} (${m.id})`,
+                  })),
+                ...(reading && !models.some((m) => m.id === reading) ? [{ value: reading, label: reading }] : []),
+              ]}
+              help="Reads your documents and interviews, compares them and checks each fact. Building the map, its questions and plain words use the drafting model."
             />
             <SelectField
               label="Effort"

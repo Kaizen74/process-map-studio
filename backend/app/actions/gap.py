@@ -116,7 +116,7 @@ def _busy(session: Session, version_id: str) -> Err | None:
 def start_internal(sessions: Sessions, version_id: str, enqueue: Enqueue) -> Result[GapStarted]:
     with session_scope(sessions) as session:
         version = versions_repo.get(session, version_id)
-        if version is None or version.state == "building":
+        if version is None or version.state in ("building", "stopped"):
             return Err(ErrorKind.NOT_FOUND, VERSION_MISSING)
         if (busy := _busy(session, version_id)) is not None:
             return busy
@@ -150,7 +150,12 @@ def start_external(sessions: Sessions, version_id: str) -> Result[GapBriefView]:
         version = versions_repo.get(session, version_id)
         facts = gb_external.brief_facts(session, version_id) if version else None
         inputs = gb_external.scan_inputs(session, version_id) if version else None
-        if version is None or version.state == "building" or facts is None or inputs is None:
+        if (
+            version is None
+            or version.state in ("building", "stopped")
+            or facts is None
+            or inputs is None
+        ):
             return Err(ErrorKind.NOT_FOUND, VERSION_MISSING)
         state = gb_external.brief_state(gap_rules.build_brief(facts), False, inputs)
         analysis = repo.create(

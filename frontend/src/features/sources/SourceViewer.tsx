@@ -10,6 +10,7 @@ import { coverageText, kindLabel, sourceStatus } from "../../lib/sources";
 import { CorrectionEditor } from "./CorrectionEditor";
 
 const INSTRUCTION_LIKE = "Instruction-like text. Treated as data and ignored.";
+const NOT_READ = "Not read: its section is marked Reference only or Leave out.";
 
 /** Full-width source viewer (PRD §5.4 Sources, §5.7.8): anchored passages, roles never names. */
 export function SourceViewer({ sourceId, onClose }: { sourceId: string; onClose: () => void }) {
@@ -32,7 +33,8 @@ export function SourceViewer({ sourceId, onClose }: { sourceId: string; onClose:
   const correctable = data?.kind === "interview_transcript" && data.text_status === "ready";
   const coverage = data?.coverage_pct ?? null;
   // Once coverage is measured, a passage the map doesn't cite says so (interviewer turns aside).
-  const uncited = (segment: Segment) => coverage !== null && !segment.cited && segment.speaker_role !== "Interviewer";
+  const uncited = (segment: Segment) =>
+    coverage !== null && !segment.cited && !segment.not_read && segment.speaker_role !== "Interviewer";
   // Passages only another flow's claims or questions cite (DECISIONS 94): not missed, set aside.
   const otherFlow = pages[0]?.other_flow ?? 0;
 
@@ -136,8 +138,9 @@ export function SourceViewer({ sourceId, onClose }: { sourceId: string; onClose:
               <div className="passage__body">
                 {segment.speaker_role && <span className="passage__role">{segment.speaker_role}</span>}
                 <p className="passage__text">{segment.text}</p>
-                {(segment.instruction_like || segment.corrected || uncited(segment)) && (
+                {(segment.instruction_like || segment.corrected || segment.not_read || uncited(segment)) && (
                   <div className="passage__tags">
+                    {segment.not_read && <Chip dashed>{NOT_READ}</Chip>}
                     {uncited(segment) && (segment.other_flow ? <Chip>Other flow</Chip> : <Chip dashed>Uncited</Chip>)}
                     {segment.instruction_like && <Chip dashed>{INSTRUCTION_LIKE}</Chip>}
                     {segment.corrected && <Chip>Corrected</Chip>}

@@ -15,6 +15,7 @@ export const REASONS: Readonly<Record<string, string>> = {
   information: "Information flow",
   sequence: "Order not stated",
   not_described: "Not described",
+  no_evidence: "No evidence yet",
 };
 
 /** Reasons shown in the danger outline; the others are neutral. */

@@ -89,7 +89,7 @@ Errors: `503 AI_RATE_LIMIT`, `500 IO` as above.
 Used by: Settings screen, "Model" card.
 
 ### PUT /api/settings/model
-Request: `{"model": "claude-opus-5-5", "effort": "high", "verifier_enabled": true}` — `model` is a model ID (lower-case letters, digits, dots and dashes); `effort` one of `low`, `medium`, `high`, `xhigh`, `max`.
+Request: `{"model": "claude-opus-5-5", "effort": "high", "verifier_enabled": true, "reading_model": "claude-sonnet-5-5"}` — `model` is a model ID (lower-case letters, digits, dots and dashes); `effort` one of `low`, `medium`, `high`, `xhigh`, `max`; `reading_model` (R2a, DECISIONS 123; optional, kept when left out) a model ID or `""` for "the same as the drafting model". The settings object carries `reading_model` (the ID in use for reading: the drafting model's when none is set). Error for a bad reading model: `422` field `reading_model`, the same message as for `model`.
 Response `200`: the settings object.
 Errors: `422 VALIDATION`; `500 IO`. (The change is written to the app log now and to the audit log once the database arrives in phase P1.)
 Used by: Settings screen, "Model" card.
@@ -116,9 +116,12 @@ Response `200`:
 ```json
 {"items": [{"id": "…", "created_at": "…", "job_id": "…", "stage_id": "S1_extract_interview",
             "prompt_version": "1", "model": "claude-opus-5-5", "input_tokens": 5120,
-            "output_tokens": 830, "duration_ms": 14200, "status": "ok"}],
- "totals": {"calls": 12, "input_tokens": 61000, "output_tokens": 9800}}
+            "output_tokens": 830, "duration_ms": 14200, "status": "ok",
+            "cache_read_tokens": 4100, "cache_write_tokens": 0}],
+ "totals": {"calls": 12, "input_tokens": 61000, "output_tokens": 9800,
+            "cache_read_tokens": 32000, "cache_write_tokens": 4100}}
 ```
+`cache_read_tokens` and `cache_write_tokens` (R2a, DECISIONS 123): tokens of the call's instructions read from, or written to, the prompt cache; `input_tokens` counts only the rest. A call made before R2a shows 0.
 `status`: `ok` · `error` · `mock` (answered from the offline test answers) · `invalid` (the answer didn't match the format; a repair call follows) · `repaired` (the repair call's answer matched) · `truncated` (the answer was cut off at the length limit) · `refused` (Claude declined to answer). Shown on the card as OK, Failed, Test answer, Wrong format, Repaired, Cut off and Declined. `totals` cover every call ever made, not just the rows returned.
 Errors: `422 VALIDATION` (limit out of range). Used by: Settings screen, "AI usage" card (phase P3).
 
@@ -284,6 +287,196 @@ What a **published** version found, in the `compass-return` 1.0 shape the other 
 
 Used by: Exports → Capability Compass return file card (shown only for an engagement from a hand-off); Interview → guide editor.
 
+## Stages and common steps (PRD §3.21, R1a; DECISIONS 118)
+
+An engagement maps one value stream in one unit. Its **stages** (L2) each hold a **common step list** (the spine, L3): 8 to 15 steps, the same in every unit. Until a stage is locked its steps can be added, renamed, retyped, reordered and removed. **Lock** gives each step its `S-nn` code, in order, from the engagement's code register (the same register as the map's steps, so a code is never given twice). After the lock a step can be renamed or have its milestone changed, and steps can be added: for every unit (`local: false`) or only this unit (`local: true`, shown "only in <unit>"). Nothing locked is removed, retyped, reordered or recoded. A stage is never unlocked.
+
+### GET /api/engagements/{id}/spine
+Response `200`:
+```json
+{"stages": [{"id": "…", "name": "Accept & Secure", "order": 1, "starts_when": "Cargo arrives at the terminal",
+             "ends_when": "Accepted, ready for carriage", "locked_at": null,
+             "steps": [{"id": "…", "code": null, "name": "Book truck-dock slot", "kind": "activity",
+                        "order": 1, "milestone": "", "local_to": ""}]}],
+ "max_steps": 15, "codes_from": 1}
+```
+- `codes_from`: the number the next code will take (a draft made before the spine may already hold S-01 to S-126; then the common steps start at S-127).
+- Errors: `404`.
+
+### POST /api/engagements/{id}/stages · PATCH /api/stages/{sid} · DELETE /api/stages/{sid}
+- **POST** body: `{"name": "Accept & Secure", "starts_when": "…"?, "ends_when": "…"?}`. Returns `201` and the spine (as GET).
+- **PATCH** takes any of `name`, `starts_when`, `ends_when`, and `order` (1 = first; the others move along), and returns the spine.
+- **DELETE** returns the spine. It is allowed only for a stage not yet locked.
+- Names are 1–80 characters and unique in the engagement; "starts when" and "ends when" are at most 200 characters; at most 7 stages (12 until R2c, DECISIONS 125).
+- A name on the list of names to hide is refused: "Name the work, not the person."
+- Errors:
+  - `404` "That stage doesn't exist.";
+  - `409 CONFLICT` "This stage is locked: its steps' codes may already be in other units and apps.";
+  - `422` with `field`: "Type the stage's name." · "There is already a stage called Accept & Secure." · "An engagement holds at most 7 stages: merge stages." · "Keep it under 200 characters.".
+- Audit: "Added stage", "Edited stage", "Removed stage".
+
+### POST /api/stages/{sid}/steps · PATCH /api/spine-steps/{stid} · DELETE /api/spine-steps/{stid}
+- **POST** body: `{"name": "…", "kind": "activity"|"decision"|"approval", "milestone": ""?, "after_id": "…"?, "local": false?}`. `after_id` places the step after that step (default: at the end). Returns `201` and the spine.
+  - Before the lock, `local` must be false.
+  - After the lock the new step gets its code at once, placed last.
+- **PATCH** takes any of `name`, `kind`, `milestone` and `order`, and returns the spine. After the lock, only `name` and `milestone`.
+- **DELETE** returns the spine. Allowed before the lock only.
+- Names are 1–120 characters; a milestone is at most 40 characters; at most 15 steps in a stage (DECISIONS 116 D4).
+- Errors:
+  - `404` "That step doesn't exist.";
+  - `409 CONFLICT` "This step is locked: only its name and milestone can change." · "Lock the stage first: a step for one unit only is added after the common list is agreed.";
+  - `422` with `field`: "Type the step's name." · "Choose activity, decision or approval." · "A stage holds at most 15 steps: fold the rest into a step's checks, or split the stage." · "Name the work, not the person.".
+- Audit: "Added common step", "Edited common step", "Removed common step".
+
+### POST /api/stages/{sid}/lock
+Gives the codes and locks the stage. Returns the spine.
+- Errors:
+  - `409 CONFLICT` "This stage is already locked.";
+  - `422` "A stage needs at least 2 steps before it is locked." (`field: steps`).
+- Audit "Locked stage" with the codes.
+
+### Copying to another unit
+`POST /api/engagements/{id}/another-country` now also works when the engagement has a **locked stage**, even before anything is published (previously a published version was required). It copies every stage with its steps, their codes (claimed in the new engagement's register, so the same step has the same `S-nn` in both) and `local_to` as they are. Stages not yet locked are copied unlocked, without codes.
+- The 409 for an engagement with neither becomes: "Publish a version of this engagement, or lock a stage's common steps, first: another unit starts from either."
+
+## The common steps of a draft (PRD §3.21, R2b; DECISIONS 124)
+
+A draft of an engagement with at least one locked stage runs in **spine mode**: S2 is replaced by `S2_fit` (reading model, locked instruction file `S2_fit` v1), which says which common step each checked claim describes (a claim may describe several; a code not in the spine or a claim not supplied is ignored). Without AI, every common step at least one claim fits becomes a map step with its name, kind and code (stable key `spine:<step id>`); its lane comes from the roles its claims name (activity: responsible; approval: accountable, else responsible; decision: decider, else responsible), matched to the role list only, and only if the claims name that role (G5); a phrase that is no lane's name or other name leaves the step without a lane and is listed once (R1d `role_phrases`). A common step no claim fits is not drawn. Claims that fit no step are grouped by source section as **candidates**. After S4 the stages become the map's phases, in order. Drafts of engagements without a locked stage are unchanged.
+
+### GET /api/versions/{vid}/common-steps
+Response `200`:
+```json
+{"spine_mode": true, "no_evidence": 1,
+ "stages": [{"id": "…", "name": "Load and close", "order": 2,
+             "steps": [{"id": "…", "code": "S-07", "name": "Brief the captain", "kind": "activity",
+                        "on_map": false, "element_id": null}]}],
+ "candidates": [{"id": "…", "source": "jd_load_control_lead.docx", "section": "", "status": "open",
+                 "resolution": "", "claims": [{"id": "…", "text": "…", "quote": "…"}]}]}
+```
+- `no_evidence`: the common steps of the locked stages not on this draft ("No evidence yet").
+- `candidates[].status`: `open`, `new_step`, `detail` or `out`; `resolution` says what was chosen. Names on the hide list are hidden in sections, texts and quotes.
+- Without a locked stage: `{"spine_mode": false, "stages": [], "no_evidence": 0, "candidates": []}`.
+- Errors: `404` "That version doesn't exist."
+
+### PUT /api/spine-candidates/{cid}
+Body: `{"action": "new_step", "stage_id": "…", "name": "…", "kind": "activity"}` (a new common step at the end of that locked stage, with the next code; drawn at the next refresh) · `{"action": "detail", "element_id": "…"}` (the facts become evidence of that step of this draft) · `{"action": "out"}` (the facts are listed under Review → Outside this flow). Returns the view (as GET).
+- Errors: `404` "That group of facts isn't listed any more."; `409` "This version is published: open a new draft to change what it holds." · "This group of facts has already been decided."; `422` "Choose the stage the new common step belongs to." (`stage_id`) · "Choose the step these facts are detail of." (`element_id`), and the common step name checks of R1a.
+- Audit "Decided facts that fit no step" with the action.
+
+### GET /api/versions/{vid}/review-queue (R2d; DECISIONS 126)
+Review by exception on a draft made on common steps. Response `200`:
+```json
+{"spine_mode": true, "total": 5, "limit": 20, "rejected_claims": 0,
+ "items": [{"kind": "decision_rights", "title": "Decision rights unclear: S-05 Deviation in limits?",
+            "detail": "More than one role is accountable, or the accountable role is contested. Settle who is accountable, then confirm the step.",
+            "element_id": "…", "code": "S-05"},
+           {"kind": "no_evidence", "title": "No evidence yet: S-07 Brief the captain (Load and close)", "detail": "…", "element_id": null, "code": "S-07"}]}
+```
+- `items`: at most `limit` (20), ranked by kind, then the common step order: `decision_rights` (an unreviewed decision or approval whose A is contested or held by two roles) · `role_conflict` (an unreviewed step contested on `ownership`) · `no_evidence` (a locked common step not drawn; `element_id: null`) · `candidate` (an open group of facts that fit no common step; `element_id` and `code` null) · `partial` (an unreviewed step with `needs_check`) · `low_confidence` (an unreviewed step with confidence below 0.50). `total` counts them all; confirming, editing or rejecting a step settles its items. Titles: "Decision rights unclear: {code} {label}", "Sources disagree on who does it: …", "No evidence yet: {code} {name} ({stage})", "Facts that fit no common step: {source} · {section}", "Only partly supported: …", "Thin evidence: …"; the thin-evidence detail starts "Its evidence is thin (confidence 0.30)." `rejected_claims`: how many claims the register lists.
+- A draft not made on common steps: `{"spine_mode": false, "total": 0, "limit": 20, "items": [], "rejected_claims": n}`. Names hidden. No AI; nothing changes. Errors: `404` "That version doesn't exist."
+- **Confirm the remaining steps (R2d):** on common steps `POST …/accept-remaining` also leaves for Eric every unreviewed step with a `decision_rights`, `role_conflict` or `low_confidence` item (reasons "Decision rights unclear: settle who is accountable first." · "The sources disagree about who does it: check its lane first." · "Thin evidence: check it first."), as it always left partly supported ones, and `GET …/next-steps` counts the same in `bulk`, with the `review_steps` detail "Deal with the review queue first; then confirm the remaining 2 that raised no item." (or "Each one raised a review queue item: open them from the queue."). Review labels the button "Confirm the remaining n steps…". Its audit row lists every step it confirmed.
+- **Questions (R2d):** on common steps S5 has no per-phase limit; it keeps at most 15 questions about steps, ranked contested, a common step with no evidence yet, partial support, documented only, inferred, low confidence. A common step with no evidence yet gets the templated question 'No passage read describes "S-07 Brief the captain" (stage Load and close). Is it done in practice, and who does it?' with reason `no_evidence` ("No evidence yet"), no step and no AI call. Claude's open questions (`gap`, G8), work-type and order questions are still all asked.
+
+## A role list per unit (PRD §3.21, R1d; DECISIONS 121)
+
+A unit's lanes come from a **role list**: each lane may carry the Org Modeling **role family** it is (`family_ref`, `RF-nn`), the same code in every unit, besides its Capability Compass anchor role (`compass_role_ref`, DECISIONS 113). The list is typed on Setup or imported from the unit's Org Modeling return file. With **lanes from the list only** (`lanes_from_list`), a draft never makes a lane from a phrase in a source: a step whose sources name a role by a phrase that is neither a lane's name nor one of its other names is left without a lane ("To place"), and the phrase is listed once for Eric to map to a lane. Mapping keeps the phrase as that lane's other name, so later drafts and refreshes use it, and places the waiting steps of the current draft in that lane. Without the switch, drafts make lanes from phrases as before.
+
+### Roles
+- `GET /api/engagements/{id}/roles` items and `PATCH /api/roles/{rid}` gain `family_ref`: `"RF-03"` or `null`. PATCH takes `family_ref` (`RF-` and 1–3 digits, or null to unlink). Errors `422` with `field: family_ref`: "Type a role family code such as RF-03, or leave it empty." · "Another lane already is RF-03 (Ramp handling)."
+- `POST /api/engagements/{id}/another-country` also copies each lane's `family_ref` and `lanes_from_list`.
+
+### GET /api/engagements/{id}/role-list · PUT /api/engagements/{id}/role-list
+Response `200`:
+```json
+{"lanes_from_list": true, "families_linked": 5,
+ "phrases": [{"id": "…", "phrase": "staff identifying the irregularity", "status": "open",
+              "role_id": null, "waiting": 3}]}
+```
+- `phrases`: those still `open`, then those `mapped` (with `role_id`), most waiting first; `dismissed` ones are left out. `waiting`: the steps of the current draft that still have no lane and wait for this phrase.
+- PUT body `{"lanes_from_list": true}`; returns the same. Audit "Set lanes from the role list" (on/off).
+- Errors: `404` "That engagement doesn't exist. It may have been deleted."
+
+### PUT /api/role-phrases/{pid}
+Body `{"role_id": "…"}` maps the phrase; `{"role_id": null, "dismiss": true}` stops listing it. Returns the role list (as GET) with `"placed": n`, the steps of the current draft placed in the lane.
+- The phrase is added to the lane's other names (unless one of them already). Only steps still without a lane are placed; nothing else changes. A step placed this way is unreviewed, as before.
+- Errors: `404` "That phrase isn't listed any more." · "That role doesn't exist. It may have been removed."; `422` "Choose a lane, or dismiss the phrase." (`role_id`).
+- Audit "Mapped a role phrase" / "Dismissed a role phrase".
+
+### POST /api/engagements/{id}/role-families/preview · POST /api/engagements/{id}/role-families
+Body `{"file": {…}}`: an Org Modeling unit return file (`format: "compass-return"`, `format_version` 1.x, `source_app: "org-modeling"`). Only its `role_family` findings are read (ref, title, `metrics.headcount`, and `titles` when the file has them); nothing else in the file is stored.
+- **preview** returns `{"country": "Belmar", "families": [{"ref": "RF-02", "name": "Ramp handling", "headcount": 5, "titles": ["Ramp agent"], "lane": {"role_id": "…", "name": "Ramp team", "how": "family"|"name"} | null}]}` (`lane`: the lane it would update, by family code first, then by name). Applies nothing.
+- **apply** body `{"file": {…}, "refs": ["RF-01", "RF-02"]}`: for each chosen family, the lane already linked to it, or the lane with its name, gets the code and the job titles as other names; otherwise a new lane named after the family is added. Turns on `lanes_from_list`. Returns `{"roles": [ … as GET roles ], "added": 2, "linked": 1}`.
+- Errors: `422` with `field: file`: "That isn't an Org Modeling return file (compass-return 1.x from org-modeling)." · "The file has no role families."; `field: refs`: "Choose at least one role family." · "RF-09 isn't in the file."; a family named like a hidden name: "Name the work, not the person." Audit "Imported role families" with the refs.
+
+## Claude proposes the common steps (PRD §3.21, R1c; DECISIONS 120)
+
+Optional, on demand, for a stage not yet locked. Eric ticks one to three documents of this engagement (for example two or three units' SOPs uploaded here). Claude reads only their sections marked Read (R1b) that are linked to this stage, or every section marked Read when none is linked (the whole document when no outline was saved), flowcharts included. It proposes at most 15 common steps, each with at least one verbatim quote from those passages. Every quote passes the grounding checks (§3.8: the passage was sent, the quote is in it); a step with no quote that passes is left out and counted, never shown. Names on the list of names to hide are hidden in what is sent; a proposed name that still holds one is left out. Eric may type an **industry milestone checklist** (at most 20 short names): Claude says which of them the documents mention, with a quote; the others are listed as "not mentioned in these documents" for Eric to decide. A checklist item is never turned into a step by itself, and a step's milestone is kept only when it is on Eric's list. Nothing is added to the stage until Eric chooses the steps to use. Instruction file `SP_propose` v1 (locked); every call is recorded against the job.
+
+### GET /api/stages/{sid}/proposal
+Response `200`:
+```json
+{"stage_id": "…",
+ "documents": [{"source_id": "…", "filename": "SOP_Section_04.pdf", "sections": 4, "characters": 38200,
+                "linked": true}],
+ "max_documents": 3, "max_characters": 150000, "price_per_million": {"input": 5.0, "output": 25.0},
+ "proposal": {"job_id": "…", "created_at": "…", "model": "…", "instructions": "SP_propose v1",
+              "documents": [{"source_id": "…", "filename": "SOP_Section_04.pdf"}],
+              "steps": [{"n": 1, "name": "Book truck-dock slot", "kind": "activity", "milestone": "",
+                         "evidence": [{"source_id": "…", "filename": "SOP_Section_04.pdf", "segment_id": "…",
+                                       "anchor": "p. 12", "quote": "Shippers book a truck dock slot"}]}],
+              "checklist": [{"item": "RCS", "mentioned": true, "evidence": {…}},
+                            {"item": "FOH", "mentioned": false, "evidence": null}],
+              "left_out": 1, "used": [1, 2]} | null}
+```
+- `documents`: every document of the engagement that can be read (not an interview, read, not a policy or charter), with what would be sent for this stage: the number of sections and characters, and `linked` when at least one of its sections is linked to this stage.
+- `price_per_million`: the current model's prices from the price list, or null when it has none (the screen then gives no figure).
+- `proposal`: the latest proposal for the stage, or null. `used`: the step numbers already added to the stage.
+- Errors: `404` "That stage doesn't exist."
+
+### POST /api/stages/{sid}/propose → AI
+Body: `{"source_ids": ["…"], "checklist": ["RCS", "FOH"]?}`. Returns `202 {"job_id": "…", "stage_id": "…"}`. The job's message on success: "Claude proposed n steps." plus " m were left out because their quotes weren't found in the documents." when any were.
+- Errors:
+  - `404` "That stage doesn't exist.";
+  - `409 CONFLICT` "This stage is locked: its steps' codes may already be in other units and apps." · "Claude is already proposing steps for this stage.";
+  - `422` with `field`: "Choose one to three documents." (`source_ids`) · "That document isn't in this engagement, or can't be read for steps." (`source_ids`) · "Nothing to read: mark at least one section Read in the chosen documents." (`source_ids`) · "The chosen sections are too long to send at once. Mark fewer sections Read, or link only this stage's sections to it." (`source_ids`) · "Keep the checklist to 20 items of up to 40 characters." (`checklist`); the API key and model errors as for a draft.
+- Audit: "Asked Claude to propose common steps" with the documents and the checklist.
+
+### POST /api/stages/{sid}/proposal/use
+Body: `{"steps": [1, 3, 4]}` (the proposal's step numbers, in the order to add). Adds them at the end of the stage's common steps (name, kind and milestone; Eric edits them afterwards) and returns the spine (as `GET /engagements/{id}/spine`).
+- Errors: `404` as above and "There is no proposal for this stage yet."; `409` locked as above; `422` "Choose at least one proposed step." · "A stage holds at most 15 steps: fold the rest into a step's checks, or split the stage." (`steps`).
+- Audit: "Used proposed common steps" with the step numbers.
+
+## What to read in a document (PRD §3.21, R1b; DECISIONS 119)
+
+A document (anything but an interview transcript) is shown as its **outline**: the passages grouped by the top-level section they were read under (DECISIONS 114), in reading order, with page ranges. Nothing here calls Claude. Eric marks each section **Read** (`include`), **Reference only** (`reference`: kept as L4 detail such as permit lists or charge tables, never read for steps) or **Leave out** (`out`), and may link a read section to a stage. Until he saves an outline, the whole document is read, as before. Once saved, the next draft or refresh reads only the sections marked Read (and any section not in the saved outline, so nothing new is lost), and the draft's cost estimate counts only those.
+
+### GET /api/sources/{sid}/outline
+Response `200`:
+```json
+{"source_id": "…", "chosen": false,
+ "sections": [{"key": "3f9c1a7e02bd", "title": "6. ONE STOP E-ACCEPTANCE", "kind": "section",
+               "page_from": 12, "page_to": 15, "passages": 31, "characters": 9120,
+               "flowchart": false, "suggested": "include", "use": "include", "stage_id": null}],
+ "totals": {"sections": 14, "read": 14, "reference": 0, "out": 0,
+            "pages": 119, "pages_read": 119, "characters": 210400, "characters_read": 210400}}
+```
+- `key`: a short ID of the section (12 characters, from its heading; stable when the file is read again). Never the heading itself, which may hold a name to hide.
+- `title`: the heading with names on the list of names to hide replaced; "Before the first section" for the text before the first heading.
+- `kind`: `front` (before the first heading), `section` (a numbered heading) or `appendix`.
+- `page_from`, `page_to`: null for a file without pages (Word, text).
+- `flowchart`: true when the section holds a process-flow page read box by box (PDFs read after this release), or its title names a flowchart, flow chart, process flow or workflow.
+- `suggested`: what the app suggests, by fixed rules on the title: `out` for the text before the first heading and for contents, revision or amendment records, abbreviations, definitions and glossaries; `reference` for lists, tables of charges or rates, permits, codes, forms, checklists, contacts and templates; `include` otherwise.
+- `use`: Eric's choice once saved; while `chosen` is false it equals `include` for every section (the whole document is read).
+- Errors: `404` "That source doesn't exist. It may have been deleted."; `409 CONFLICT` "An interview is read whole: choosing sections is for documents." · "This file hasn't been read yet."
+
+### PUT /api/sources/{sid}/outline
+Body: `{"sections": [{"key": "3f9c1a7e02bd", "use": "include", "stage_id": "…"?}]}`. Saves the choices and returns the outline (as GET). Sections left out of the body keep `include`. A stage is kept only on a section marked Read. `{"sections": []}` clears the choices: the whole document is read again (`chosen: false`).
+- Errors:
+  - `404` as GET; `409` as GET;
+  - `422` with `field`: "Choose Read, Reference only or Leave out." (`use`) · "That section isn't in this document any more. Reload the outline." (`key`) · "That stage isn't in this engagement." (`stage_id`) · "Mark at least one section Read, or clear the choices to read the whole document." (`sections`).
+- Audit: "Chose sections to read" with the counts.
+- Elsewhere: the draft's cost estimate (`GET /engagements/{id}/draft/estimate`) counts only the characters of sections read; passages in sections not read carry `not_read: true` and are left out of `coverage_pct`.
+
 ## Comparing countries (PRD §3.19; Eric's brief 2026-11-13; DECISIONS 98)
 
 Optional. Nothing here is needed to use the app on its own.
@@ -392,6 +585,7 @@ Response `200`:
 - `around=<segment_id>` (from P5): instead of `page`, return the page that holds this passage (the response's `page` says which). `404` "That passage isn't in this source." when it belongs to another source or doesn't exist.
 - **Coverage (G11, P9):** the *current map* is the engagement's draft, else its latest published version. A passage is `cited` when a verified claim of the current map cites it (the map's own claims, or the claims behind its steps, which a reopened draft keeps from the version it came from). `coverage_pct` = cited passages ÷ all passages except interviewer turns, as a percentage with one decimal; `null` when there is no current map or the map wasn't made from this source (for example a source added after the draft). Errors: `404`, `422` for a bad page.
 - **Other flow (2026-10-31, Eric; DECISIONS 94):** each passage also has `"other_flow": false` — `true` when the current map doesn't cite it but a claim or question of that map set aside as about another flow (`GET /versions/{vid}/outside-flow`) cites it. The response also has `"other_flow": n`, the number of such passages in the whole source (not just this page). Coverage is unchanged: these passages still count as not cited.
+- **Not read (2026-12-01, R1b; DECISIONS 119):** each passage also has `"not_read": false` — `true` when it sits in a section Eric marked Reference only or Leave out (`PUT /sources/{sid}/outline`), so a draft doesn't read it. Such passages are left out of `coverage_pct` (neither cited nor counted).
 Used by: Sources screen (full-width source viewer; correction editor with `raw=1`); Review detail panel (source viewer opened at a passage with `around`, P5).
 
 ### PATCH /api/segments/{segid} (correction editor, owner-only)
@@ -1031,6 +1225,10 @@ Errors:
 - `409 COST_LIMIT` (2026-10-19) when a draft spending limit is set (Settings → AI spending) and the estimate below is above it: "This draft is estimated at about US$3.40, above your limit of US$2.00. Raise the limit in Settings, or draft from fewer sources." with `details`: `{"estimate_usd": 3.4, "limit_usd": 2.0}`. The same check applies to refreshing a draft. No limit is set by default.
 
 Used by: Draft screen (Create draft map, Retry).
+- **A stopped draft is carried on (R2e, DECISIONS 127):** when `GET …/draft` reports `stopped`, this starts a job on that draft (`target_id` its version): the sources already read and the stages already done are not run again, so no new reading calls are made for them. If the sources drafted from or spine mode changed since it stopped, the stopped draft is deleted and the draft starts from the beginning.
+
+### DELETE /api/engagements/{id}/draft/stopped (R2e; DECISIONS 127)
+Delete the stopped draft and everything it read; the next draft reads every source again. Response `204`. Audit row "Deleted stopped draft" (`before: {"label", "stopped_stage"}`). Errors: `404` engagement missing, or "There is no stopped draft."; `409` "A draft map is already being made." (a draft or refresh job is queued or running).
 
 ### GET /api/engagements/{id}/draft/estimate (2026-10-19, Eric approved deep review item 5)
 What drafting this engagement now would probably cost, before it starts. Response `200`:
@@ -1049,7 +1247,7 @@ What drafting this engagement now would probably cost, before it starts. Respons
 - **What the refresh changed (anti-drift, 2026-09-30):** among the steps Eric hadn't reviewed, compared by step key with the draft before the refresh: `{"kept": 4, "new_steps": ["Check fuel figures"], "no_longer_drafted": ["Brief the crew"], "renamed": [{"before": "Issue load sheet", "after": "Issue final load sheet"}]}` (activities, decisions and approvals only; labels in process order, names hidden). It is in the audit row's `after.changes`, in the job's message, and on `GET /engagements/{id}/draft` as `last_refresh` so the Draft screen shows it.
 Errors: `404` ("That version doesn't exist."); `409` "Only the current draft can be refreshed." · "A draft map is already being made." · "The draft can't start yet: …" (readiness). Used by: Draft screen and Review (P6).
 
-**Run record (anti-drift, 2026-09-30).** Every draft and refresh stamps its version with how it was made: `{"model": "claude-…", "effort": "high" | null, "verifier": true, "instructions": {"S1_extract_interview": "1", …, "question_bank": "1.0"}, "app_version": "1.0.0"}` — `effort` as used (`null` when the model has no effort setting), `verifier` whether the independent verifier (S3b) ran, `instructions` the version of every stage prompt and of the question bank (each version pinned to its wording by the instruction lock). A draft made before this record existed has none (`null`).
+**Run record (anti-drift, 2026-09-30).** Every draft and refresh stamps its version with how it was made: `{"model": "claude-…", "effort": "high" | null, "verifier": true, "instructions": {"S1_extract_interview": "1", …, "question_bank": "1.0"}, "app_version": "1.0.0"}` — `effort` as used (`null` when the model has no effort setting), `verifier` whether the independent verifier (S3b) ran, `instructions` the version of every stage prompt and of the question bank (each version pinned to its wording by the instruction lock). A draft made before this record existed has none (`null`). R2a (DECISIONS 123) adds `"reading_model": "claude-sonnet-5-5"` (the model the reading stages used; `null` in records made before), and the refresh check says "The reading model changed: this draft was read with A; a refresh now reads with B." when it differs.
 
 ### GET /api/versions/{vid}/refresh-check
 What a refresh would do differently from the run that made this version, so drift between runs made at different times is visible before Eric starts one (warn, never block). Request: none; no AI call (the model's own capabilities aren't looked up).
@@ -1073,9 +1271,11 @@ Response `200`:
  "summary": {"steps": 8, "needs_check": 0, "verified": 21, "rejected": 0,
              "open_questions": 5, "scrubbed": 0, "outside_flow": 0,
              "outside_flow_questions": 0},
- "last_refresh": null}
+ "last_refresh": null,
+ "stopped": null}
 ```
 `job` is `null` before the first draft; `version` and `summary` are `null` without a draft. `steps`: activities, decisions and approvals on the draft; `needs_check`: steps the independent verifier found only partly supported; `verified` / `rejected`: claims; `open_questions`: validation questions still open (including every gap Claude raised); `scrubbed`: names replaced by roles in Claude's answers.
+- **Keep the reading (R2e, DECISIONS 127):** a draft job that fails after at least one source's claims were stored keeps its version as a **stopped draft** (state `stopped`): never the current draft, never listed under versions, never reviewed (every review endpoint answers `409`) or published. `stopped` then is `{"version_id": "…", "label": "v0.1", "stage": "build", "stage_name": "Building the map", "sources_read": 3, "claims_kept": 21}` (`null` while a job runs, or with no stopped draft). The failed job's `error` drops " Nothing was saved." and ends "The facts already read and checked are kept: Try again carries on from Building the map without reading the documents again." (also after an unexpected error). Each stage stores its results at its end, so the stage that failed stored nothing. A draft that fails before any source's claims were stored, and a refresh, still delete everything (refresh: unchanged). A draft interrupted by a restart is carried on the same way when its run had recorded its plan.
 `job` is the newest draft or refresh job. `last_refresh` (2026-09-30): what the refresh changed, as in the refresh audit row's `after.changes`, when `job` is a finished refresh of the current draft; otherwise `null`. Errors: `404`. Used by: Draft screen.
 - **What each source gave (2026-11-27, DECISIONS 114):** `summary.sources` lists the sources the draft was made from, in the order drafted: `{"source_id": "…", "filename": "SOP section 4.pdf", "kind": "sop", "found": 120, "verified": 95, "rejected": 20, "outside_flow": 5, "steps": 14, "reasons": [{"reason": "names a role the cited passage doesn't", "count": 12}]}`. `found` counts the claims the reading stage (S1) checked from that source (`found` = `verified` + `rejected` + `outside_flow`); `steps` the draft's steps (not rejected) built from a claim of it; `reasons` the rejected ones grouped in plain words ("cites a passage that wasn't sent", "quote not found in the cited passage", "quote too long", "names a role the cited passage doesn't", "states a number the cited passage doesn't", "failed another check"), most first. Names hidden. A source deleted since is not listed. `[]` for a draft with no source links.
 
@@ -1110,8 +1310,14 @@ Response `200`:
             "lens_pos": {"x": 306, "y": 492, "align": "center"}}],
  "edges": [{"id": "…", "kind": "reject", "is_back_edge": true,
             "points": [[430, 70], [430, 62], [292, 62], [292, 442]],
-            "label": "Rework", "label_pos": {"x": 424, "y": 53, "align": "right"}}]}
+            "label": "Rework", "label_pos": {"x": 424, "y": 53, "align": "right"}}],
+ "folded": [], "unplaced": []}
 ```
+- **R0 viewer (2026-12-01, DECISIONS 117):** two optional query parameters, both worked out here so the UI still only draws.
+  - `fold`: a comma-separated list of phase IDs to draw folded. Each phase becomes one box, an activity-shaped node with ID `phase:<phase_id>`, in the lane where most of its steps sit (the first such lane on a tie), at its first step's place. Lines into or out of the phase join the box; lines inside it aren't drawn. Unknown, repeated or empty phases are ignored. `folded` lists each box: `{"node_id": "phase:…", "phase_id": "…", "label": "Plan", "step_count": 3}`.
+  - `aside=1`: steps with no lane (no role, or a role no longer on the map) are left off the canvas and listed in `unplaced` (element IDs, in process order). Each line through one is bridged, keeping the line into it (so a decision's labelled exit stays labelled).
+  - Without the parameters, `folded` and `unplaced` are `[]` and everything else is unchanged.
+  - Review asks with `aside=1`, and with `fold` when Eric folds a phase or focuses on one ("Focus on one phase" = every other phase folded).
 - `nodes[].id` and `edges[].id` are the graph's element and edge IDs; every element is placed, rejected ones too (drawn faded).
 - `shape`: `rounded_rect` (activity) · `pill` (approval) · `diamond` (decision; `w`/`h` is the box around the 36 px square turned 45°) · `circle` (start) · `double_circle` (end).
 - `label_lines`: the label wrapped to at most two lines of 16 characters (ellipsis beyond); empty for start and end. `label_pos`: inside the node for activities and approvals, beneath the diamond for decisions; `y` is the top of the first line.
@@ -1143,7 +1349,7 @@ Response `200`:
  "all_green": false}
 ```
 - `status`: `pass` · `fail` (hard checks Q1–Q9) · `warning` (Q10 only, when above 25 steps or 6 lanes). `all_green`: every hard check passes.
-- 2026-10-06 (K3, PRD v1.10–1.11 §7.2): **Q11** "Work types confirmed" (warning): every decision, approval and judgment step (mechanism judgment, or complex or chaotic work) has a work type Eric confirmed (`PUT /elements/{eid}/work-type`); detail "n decisions, approvals or judgment steps without a confirmed work type: “…”, “…”, “…” and n more."; passes on maps drafted before v1.10 (no work types). **Q12** "System alignment complete" (warning) is on the card only when the engagement uses system records (P10b): every imported log activity aligned or marked hidden work. Checks are always in order Q1…Q11(, Q12).
+- 2026-10-06 (K3, PRD v1.10–1.11 §7.2): **Q11** "Work types confirmed" (warning): every decision, approval and judgment step (mechanism judgment, or complex or chaotic work) has a work type Eric confirmed (`PUT /elements/{eid}/work-type`); detail "n decisions, approvals or judgment steps without a confirmed work type: “…”, “…”, “…” and n more."; passes on maps drafted before v1.10 (no work types). **Q12** "System alignment complete" (warning) is on the card only when the engagement uses system records (P10b): every imported log activity aligned or marked hidden work. Checks are always in order Q1…Q11(, Q12). **R2c (DECISIONS 125), spine mode only:** **Q13** "Stage limits" (hard): detail "2 stages, none with more than 6 lanes." or "At most 6 lanes in a stage: Accept & Secure (7 lanes). Merge lanes, or split the stage." and/or "8 stages: at most 7 in the overview. Merge stages."; fewer than 3 stages adds the warning "Only 2 stages locked: an overview reads best with 3 to 7.". **Q14** "Checked by risk" (`hard: false`, always `pass`): "Independently checked: every decision and approval (3), and 1 of 3 other steps (a fixed 10% sample)." or "The independent verifier is off in Settings: no step was checked twice.". Order: … Q12, Q13, Q14.
 - Q1 every step on the map tagged O/I/R and every R with a reference · Q2 every O/I step with at least one verified passage (an `O` step added from hidden work may instead rest on its system trace: a confirmed match recorded in at least 5 cases, R8) and no unverified claim behind any step · Q3 no lint L4/L5 failure · Q4 no L6–L9 or L11 failure · Q5 no L10 failure · Q6 no unreviewed step, pending merge, open image suggestion, or unconfirmed step needing a check · Q7 the rendered Master Process Map and HTML map have exactly the three sections in order, and recommendation content (AI flag blocks, knowledge risks, external practice, questions) only in section 3 · Q8 no name from the redaction list in any rendered export (md, json, csv, html) · Q9 no image data or image reference in any rendered export.
 - `warnings`: the lint warnings (steps without time, activities without KPI, AI flags outside 3–7, line crossings, large map), and, for a map drafted from interviews only, "Signal strength: Limited. Built from interviews only; confirm the steps with a document or another SME before relying on them." (a warning, never a blocker). Rejected steps are not on the map and count for nothing. Each failing detail names what to fix; names hidden.
 Errors: `404` ("That version doesn't exist."). Used by: Review banner and quality popover (P7), readiness `blockers_count`, publish.

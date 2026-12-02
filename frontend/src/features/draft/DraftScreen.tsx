@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import type { DraftState, Job, Readiness, RefreshChanges, SignalStrength } from "../../api/types";
-import { Button, Card, Chip, ErrorState, SignalMeter, Skeleton } from "../../components/common";
-import { useDraft, useDraftEstimate, useStartDraft } from "../../hooks/useDraft";
+import type { DraftState, Job, Readiness, RefreshChanges, SignalStrength, StoppedDraft } from "../../api/types";
+import { Button, Card, Chip, Dialog, ErrorState, SignalMeter, Skeleton } from "../../components/common";
+import { useDeleteStoppedDraft, useDraft, useDraftEstimate, useStartDraft } from "../../hooks/useDraft";
 import { useEngagement, useReadiness } from "../../hooks/useEngagements";
 import { useVersions } from "../../hooks/useVersions";
 import { checklistSummary, draftChecklist, estimateLines, groupDigits } from "../../lib/draft";
@@ -249,6 +249,72 @@ function Summary({
   );
 }
 
+/**
+ * A draft that stopped part-way (R2e; DECISIONS 127): what it kept, and deleting it. Try again
+ * carries on from the stage that stopped; it is never shown as a map.
+ */
+function StoppedDraftCard({
+  engagementId,
+  stopped,
+  onTryAgain,
+}: {
+  engagementId: string;
+  stopped: StoppedDraft;
+  onTryAgain: (() => void) | null;
+}) {
+  const remove = useDeleteStoppedDraft(engagementId);
+  const [asking, setAsking] = useState(false);
+  return (
+    <Card title={`Draft ${stopped.label} stopped at ${stopped.stage_name}`}>
+      <div className="stack">
+        <p>
+          Kept: what Claude read from {plural(stopped.sources_read, "source")}, with{" "}
+          {plural(stopped.claims_kept, "checked fact")}. Try again carries on from {stopped.stage_name}; it
+          doesn't read the documents again or pay for them twice. A stopped draft can't be reviewed or published.
+        </p>
+        <div className="draft-start">
+          {onTryAgain && (
+            <Button variant="primary" onClick={onTryAgain}>
+              Try again
+            </Button>
+          )}
+          <Button
+            onClick={() => {
+              remove.reset();
+              setAsking(true);
+            }}
+          >
+            Delete the stopped draft…
+          </Button>
+        </div>
+      </div>
+      <Dialog
+        open={asking}
+        title="Delete the stopped draft?"
+        description="What Claude read for it is deleted too, so the next draft reads every source again and costs as much as the first time."
+        onClose={() => setAsking(false)}
+        actions={
+          <>
+            <Button onClick={() => setAsking(false)}>Cancel</Button>
+            <Button
+              variant="danger"
+              onClick={() => remove.mutate(undefined, { onSuccess: () => setAsking(false) })}
+            >
+              {remove.isPending ? "Deleting…" : "Delete"}
+            </Button>
+          </>
+        }
+      >
+        {remove.isError && (
+          <p className="field__error" role="alert">
+            {messageOf(remove.error)}
+          </p>
+        )}
+      </Dialog>
+    </Card>
+  );
+}
+
 /** Draft (PRD §5.4): readiness checklist, Create draft map, stage stepper and live counters. */
 export function DraftScreen() {
   const { engagementId = "" } = useParams();
@@ -268,6 +334,7 @@ export function DraftScreen() {
   const running = job?.status === "queued" || job?.status === "running";
   const failed = job?.status === "failed";
   const hasDraft = Boolean(state?.version);
+  const stopped = running ? null : (state?.stopped ?? null);
 
   function create() {
     setStartError(null);
@@ -315,7 +382,7 @@ export function DraftScreen() {
         <Checklist engagementId={engagementId} readiness={readiness.data} />
       )}
 
-      {!running && !failed && draft.isSuccess && (
+      {!running && !failed && !stopped && draft.isSuccess && (
         <div className="draft-start">
           <Button variant={hasDraft ? "secondary" : "primary"} onClick={create}>
             {start.isPending ? "Starting…" : hasDraft ? "Draft again from sources" : "Create draft map"}
@@ -345,12 +412,13 @@ export function DraftScreen() {
       )}
       {job && failed && (
         <ErrorState
-          title="The draft couldn't be finished"
+          title={stopped ? `The draft stopped at ${stopped.stage_name}` : "The draft couldn't be finished"}
           message={job.error}
           details={`draft job · ${job.id}`}
           onRetry={create}
         />
       )}
+      {stopped && <StoppedDraftCard engagementId={engagementId} stopped={stopped} onTryAgain={failed ? null : create} />}
     </main>
   );
 }

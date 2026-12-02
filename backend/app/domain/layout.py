@@ -72,6 +72,15 @@ class LayoutEdge(BaseModel):
     ghost: bool = False  # a line only the other view draws
 
 
+class LayoutFold(BaseModel):
+    """A phase drawn folded into one box (DECISIONS 117): the box's node ID and what it holds."""
+
+    node_id: str
+    phase_id: str
+    label: str
+    step_count: int
+
+
 class Layout(BaseModel):
     view: str | None = None  # "done" · "documented" · None (the combined map)
     canvas: LayoutCanvas
@@ -79,3 +88,7 @@ class Layout(BaseModel):
     phases: list[LayoutPhase]
     nodes: list[LayoutNode]
     edges: list[LayoutEdge]
+    # DECISIONS 117 (R0): phases drawn folded, and steps with no lane left off the canvas (the
+    # "To place" list), when the request asks for them; empty otherwise.
+    folded: list[LayoutFold] = []
+    unplaced: list[str] = []

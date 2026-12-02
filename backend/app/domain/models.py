@@ -34,6 +34,8 @@ class SettingsView(BaseModel):
     key_set: bool
     key_last4: str
     draft_cost_limit_usd: float | None = None  # the most one draft may cost (2026-10-19)
+    # R2a (DECISIONS 123): the model the reading stages use (the drafting model when none set).
+    reading_model: str = ""
 
 
 class ProfileUpdate(BaseModel):
@@ -106,6 +108,7 @@ class ModelUpdate(BaseModel):
     model: str
     effort: str
     verifier_enabled: bool
+    reading_model: str | None = None  # R2a: kept when left out; "" = the drafting model
 
 
 # --- Engagements and roles (API_CONTRACT.md → Engagements and roles) -------------------------
@@ -251,6 +254,8 @@ class RolePatch(BaseModel):
     lane_order: int | None = None
     # DECISIONS 113: one of the hand-off's role refs (RL-014), or null to unlink.
     compass_role_ref: str | None = None
+    # DECISIONS 121: the Org Modeling role family (RF-03), or null to unlink.
+    family_ref: str | None = None
 
 
 class RoleView(BaseModel):
@@ -261,6 +266,7 @@ class RoleView(BaseModel):
     is_system: bool
     lane_order: int | None
     compass_role_ref: str | None = None
+    family_ref: str | None = None
 
 
 class RoleUses(BaseModel):
@@ -299,6 +305,9 @@ class ParsedDocument(BaseModel):
     # PDF pages with under 50 characters of text: sent to OCR (S0) from phase P3.
     ocr_pages: list[int] = []
     page_count: int | None = None
+    # PDF pages read box by box as a process-flow diagram (R1b, DECISIONS 119): the outline flags
+    # the section holding one as a flowchart.
+    diagram_pages: list[int] = []
     # Names and addresses from an email's headers (R11): added to the redaction terms on reading.
     hidden_names: list[str] = []
 
@@ -439,6 +448,8 @@ class SegmentView(BaseModel):
     question_id: str | None = None
     # Not cited, but a claim or question set aside as another flow's cites it (DECISIONS 94).
     other_flow: bool = False
+    # In a section Eric marked Reference only or Leave out: a draft doesn't read it (DECISIONS 119).
+    not_read: bool = False
 
 
 class SegmentPatch(BaseModel):
@@ -588,6 +599,9 @@ class AiCallRecord(BaseModel):
     duration_ms: int = 0
     status: str  # ok · repaired · invalid · refused · truncated · error · mock
     input_hash: str
+    # R2a (DECISIONS 123): prompt caching; input_tokens counts only the uncached rest.
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
 
 
 class AiAnswer(BaseModel):
@@ -727,6 +741,17 @@ class RefreshChanges(BaseModel):
     renamed: list[StepRename] = []
 
 
+class StoppedDraft(BaseModel):
+    """A draft that stopped part-way and kept what it read (R2e; DECISIONS 127)."""
+
+    version_id: str
+    label: str
+    stage: str
+    stage_name: str
+    sources_read: int
+    claims_kept: int
+
+
 class DraftState(BaseModel):
     """GET /engagements/{id}/draft: the latest draft job and the current draft."""
 
@@ -734,6 +759,7 @@ class DraftState(BaseModel):
     version: VersionView | None
     summary: DraftSummary | None
     last_refresh: RefreshChanges | None = None
+    stopped: StoppedDraft | None = None
 
 
 class DraftStarted(BaseModel):
@@ -748,6 +774,8 @@ class RunRecord(BaseModel):
     verifier: bool
     instructions: dict[str, str]  # prompt or question-bank name → version
     app_version: str
+    # R2a (DECISIONS 123): the reading stages' model; None in records made before R2a.
+    reading_model: str | None = None
 
 
 class RefreshCheck(BaseModel):
@@ -819,6 +847,8 @@ class AiUsageRow(BaseModel):
     output_tokens: int
     duration_ms: int
     status: str
+    cache_read_tokens: int = 0  # R2a (DECISIONS 123)
+    cache_write_tokens: int = 0
 
 
 class AiUsage(BaseModel):

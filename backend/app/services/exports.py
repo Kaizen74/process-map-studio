@@ -97,6 +97,7 @@ REASONS = {
     "information": "information flow",
     "sequence": "order not stated",
     "not_described": "not described",
+    "no_evidence": "no evidence yet",
 }
 EXIT_WORDS = {kind.value: kind.value.capitalize() for kind in EdgeKind}
 STATUS_WORDS = {"pass": "Pass", "fail": "Fail", "warning": "Warning"}

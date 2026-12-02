@@ -633,3 +633,53 @@ class IXVerdict(BaseModel):
 
 class IXVerifyOutput(BaseModel):
     verdicts: list[IXVerdict]
+
+
+# --- SP_propose (PRD §3.21, R1c; DECISIONS 120) ----------------------------------------------
+
+
+class SPEvidence(BaseModel):
+    """One passage that describes the step, with a word-for-word quote."""
+
+    ref: str = Field(description="The passage's id exactly as supplied in <documents>")
+    quote: str = Field(description="Words copied exactly from that passage, at most 25 words")
+
+
+class SPStep(BaseModel):
+    """One proposed common step of the stage."""
+
+    name: str = Field(description="Verb and object, at most 8 words; no person or role")
+    kind: Literal["activity", "decision", "approval"]
+    milestone: str = Field(description="An item of <checklist> exactly as written, or empty")
+    evidence: list[SPEvidence] = Field(description="At least one passage that describes the step")
+
+
+class SPChecklistItem(BaseModel):
+    """A checklist item a passage clearly mentions."""
+
+    item: str = Field(description="The item exactly as written in <checklist>")
+    ref: str = Field(description="The passage's id exactly as supplied in <documents>")
+    quote: str = Field(description="Words copied exactly from that passage, at most 25 words")
+
+
+class SPOutput(BaseModel):
+    steps: list[SPStep] = Field(description="The stage's common steps in order, at most 15")
+    checklist: list[SPChecklistItem] = Field(
+        description="Only the checklist items a passage mentions; may be empty"
+    )
+
+
+# --- S2_fit (PRD §3.21, R2b; DECISIONS 124) --------------------------------------------------
+
+
+class S2FitMatch(BaseModel):
+    """The common step one checked claim describes."""
+
+    claim_ref: str = Field(description="The claim's id exactly as supplied in <claims>")
+    step_code: str = Field(description="A step's code exactly as supplied in <steps>, or none")
+
+
+class S2FitOutput(BaseModel):
+    matches: list[S2FitMatch] = Field(
+        description="Every claim at least once (once per step it describes), or with none"
+    )

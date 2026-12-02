@@ -34,6 +34,7 @@ from app.domain.models import (
 from app.domain.result import Err, ErrorKind, Ok, Result
 from app.pipeline.context import AiContext, ai_failure, calls_in, record_calls, role_groups
 from app.repositories import claims as claims_repo
+from app.repositories import outline as outline_repo
 from app.repositories import sources as sources_repo
 from app.services import (
     ai_service,
@@ -168,9 +169,12 @@ def prepare(session: Session, source_id: str) -> Result[Prepared]:
     terms = redaction.name_replacements(session, info.engagement_id)
     groups = role_groups(session, info.engagement_id)
     stored = sources_repo.stored_segments(session, source_id)
-    segments = prompt_segments(stored, info.format, terms)
     if info.kind != SourceKind.INTERVIEW_TRANSCRIPT.value:
-        return Ok(Prepared(info, terms, groups, segments, {}))
+        # Only the sections Eric marked Read, once he has chosen (R1b, DECISIONS 119).
+        skipped = outline_repo.skipped_sections(session, source_id)
+        kept = [s for s in stored if s.section not in skipped] if skipped else stored
+        return Ok(Prepared(info, terms, groups, prompt_segments(kept, info.format, terms), {}))
+    segments = prompt_segments(stored, info.format, terms)
     match interview_templates.load_bank():
         case Err() as err:
             return err

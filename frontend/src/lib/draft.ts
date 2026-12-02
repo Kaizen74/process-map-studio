@@ -124,7 +124,10 @@ const STAGE_NAMES: Readonly<Record<string, string>> = {
   S3b_verify: "Independent verification of a step",
   S4_assemble: "Building the map",
   S5_questions: "Writing validation questions",
+  S3c_worktype: "Classifying the kind of work",
   R_repair: "Fixing an answer's format",
+  SP_propose: "Proposing the common steps",
+  CC_match: "Suggesting step pairs between two units",
   // Gap analysis (P10).
   GA_internal: "Comparing documents with practice",
   GA_verify: "Independent check of a gap finding",

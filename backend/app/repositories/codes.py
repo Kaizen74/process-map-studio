@@ -76,3 +76,20 @@ def ensure(
         known[key] = code
     session.flush()
     return known
+
+
+def next_number(session: Session, engagement_id: str, kind: str) -> int:
+    """The number the next code of this kind will take in the engagement."""
+    known = for_engagement(session, engagement_id, kind)
+    return max((_number(c) for c in known.values()), default=0) + 1
+
+
+def claim(session: Session, engagement_id: str, kind: str, ref_key: str, code: str) -> bool:
+    """Record a code given elsewhere (a common step copied from another unit, DECISIONS 118).
+    False, and nothing recorded, when the engagement already uses that code for something else."""
+    known = for_engagement(session, engagement_id, kind)
+    if code in known.values():
+        return known.get(ref_key) == code
+    session.add(SharedCode(engagement_id=engagement_id, kind=kind, ref_key=ref_key, code=code))
+    session.flush()
+    return True

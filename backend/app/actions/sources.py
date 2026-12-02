@@ -45,6 +45,7 @@ from app.repositories import claims as claims_repo
 from app.repositories import elements as map_repo
 from app.repositories import engagements as engagements_repo
 from app.repositories import jobs as jobs_repo
+from app.repositories import outline as outline_repo
 from app.repositories import redaction as redaction_repo
 from app.repositories import sources as repo
 from app.repositories import versions as versions_repo
@@ -304,7 +305,13 @@ def read_source(config: AppConfig, sessions: Sessions, source_id: str) -> Result
         if repo.reading_info(session, source_id) is None:  # deleted while it was being read
             return Err(ErrorKind.NOT_FOUND, SOURCE_MISSING)
         repo.replace_segments(session, source_id, segments)
-        repo.set_read_result(session, source_id, status="ready", ocr_pages=document.ocr_pages)
+        repo.set_read_result(
+            session,
+            source_id,
+            status="ready",
+            ocr_pages=document.ocr_pages,
+            diagram_pages=document.diagram_pages,
+        )
         for hidden in _people_to_hide(document.hidden_names, known_roles):  # email headers (R11)
             if redaction_repo.find(session, info.engagement_id, hidden, NAME_ORIGINS) is None:
                 redaction_repo.add(
@@ -611,6 +618,7 @@ def _segment_view(
     terms: list[NameReplacement] | None,
     cited: set[str],
     other_flow: frozenset[str] = frozenset(),
+    not_read: frozenset[str] = frozenset(),
 ) -> SegmentView:
     """One passage; `terms` hides names, `None` means raw (owner-only correction editor)."""
     role = item["speaker_role"] or ("Interviewer" if item["is_interviewer"] else None)
@@ -631,6 +639,7 @@ def _segment_view(
         text=item["text"] if terms is None else redaction.hide(item["text"], terms),
         cited=item["id"] in cited,
         other_flow=item["id"] in other_flow,
+        not_read=item["section"] in not_read,
         instruction_like=item["instruction_like"],
         question_id=item["question_id"],
         speaker_label=item["speaker_label"] if terms is None else None,
@@ -679,6 +688,11 @@ def _coverage(
     cited, drafted_from = found
     measured = [sid for sid in source_ids if sid in drafted_from]
     counts = repo.coverage_counts(session, measured, cited)
+    for sid in measured:  # sections Eric left out aren't read, so they don't count (DECISIONS 119)
+        skipped = outline_repo.skipped_passages(session, sid)
+        if skipped:
+            hit, total = counts[sid]
+            counts[sid] = (hit - len(skipped & cited), total - len(skipped))
     return {
         sid: round(100 * counts[sid][0] / counts[sid][1], 1)
         if sid in counts and counts[sid][1]
@@ -725,7 +739,8 @@ def list_segments(
         other = _other_flow(session, source.engagement_id, cited)
         elsewhere = repo.count_among(session, source_id, set(other))
         terms = None if raw else redaction.name_replacements(session, source.engagement_id)
-    segments = [_segment_view(source.format, item, terms, cited, other) for item in items]
+        skipped = frozenset(outline_repo.skipped_sections(session, source_id))
+    segments = [_segment_view(source.format, item, terms, cited, other, skipped) for item in items]
     pages = max(1, math.ceil(total / page_size))
     found_page = SegmentPage(
         segments=segments,
