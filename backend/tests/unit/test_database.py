@@ -691,8 +691,24 @@ def test_downgrade_of_0033_removes_only_the_candidates(migrated: Path) -> None:
         engine.dispose()
         return found
 
+    db.downgrade(migrated, "0033")  # later migrations exist: step from this one
     before = tables()
     db.downgrade(migrated, "0032")
     assert before - tables() == {"spine_candidates"}
     db.upgrade(migrated)
     assert tables() == before
+
+
+def test_downgrade_of_0034_removes_only_the_stopped_draft_columns(migrated: Path) -> None:
+    def columns() -> set[str]:
+        engine = db.make_engine(migrated)
+        found = {c["name"] for c in inspect(engine).get_columns("map_versions")}
+        engine.dispose()
+        return found
+
+    db.downgrade(migrated, "0034")
+    before = columns()
+    db.downgrade(migrated, "0033")
+    assert before - columns() == {"done_units", "stopped_stage"}
+    db.upgrade(migrated)
+    assert columns() == before

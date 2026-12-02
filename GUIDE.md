@@ -284,6 +284,11 @@ A typical engagement, start to finish (each step has its own section above):
 9. After the SME session, **Reopen as new draft** on **Published**, make the changes and publish the next version.
 
 ## What changed recently
+- 2026-12-02: **A draft that stops part-way keeps what it read** (R2e):
+  - If drafting stops (for example at Building the map), the Draft screen says "Draft v0.1 stopped at Building the map" and what was kept.
+  - **Try again** carries on from that stage. It doesn't read your documents again, so you don't pay for the reading twice.
+  - A stopped draft can't be reviewed or published. **Delete the stopped draft** removes it; the next draft then reads everything again.
+  - If you add or remove a source, or lock or unlock stages, before trying again, the draft starts over from the beginning.
 - 2026-12-02: **A review queue for drafts on common steps** (R2d):
   - Review shows a **Review queue**: at most 20 things that need you, the most important first. Unclear decision rights come first, then sources that disagree on who does a step, common steps with no evidence yet, facts that fit no common step, partly supported steps and steps with thin evidence. Each opens its step.
   - When the queue is dealt with, **Confirm the remaining n steps** under What to do next confirms the steps that raised nothing, in one go. Nothing is confirmed until you press it.

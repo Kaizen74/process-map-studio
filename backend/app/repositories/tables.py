@@ -348,6 +348,9 @@ class MapVersion(Row):
     system_traces: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)  # 0013
     # 0027: file names of sources deleted after this version was drafted from them.
     removed_sources: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
+    # 0034 (R2e): the parts of a draft run that finished, and the stage a stopped draft stopped at.
+    done_units: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
+    stopped_stage: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
 
 class Claim(Row):

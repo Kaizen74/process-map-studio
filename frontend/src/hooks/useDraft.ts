@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import {
+  deleteStoppedDraft,
   getDraft,
   getDraftEstimate,
   getOutsideFlow,
@@ -55,6 +56,18 @@ export function useStartDraft(engagementId: string) {
     onSettled: () => {
       void client.invalidateQueries({ queryKey: draftKey(engagementId) });
       void client.invalidateQueries({ queryKey: ["engagements", engagementId, "readiness"] });
+    },
+  });
+}
+
+/** Delete a stopped draft (R2e; DECISIONS 127). */
+export function useDeleteStoppedDraft(engagementId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => deleteStoppedDraft(engagementId),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: draftKey(engagementId) });
+      void client.invalidateQueries({ queryKey: estimateKey(engagementId) });
     },
   });
 }

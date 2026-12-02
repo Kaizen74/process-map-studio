@@ -579,6 +579,17 @@ export interface DraftState {
   version: Version | null;
   summary: DraftSummary | null;
   last_refresh?: RefreshChanges | null;
+  /** A draft that stopped part-way and kept what it read (R2e; DECISIONS 127). */
+  stopped?: StoppedDraft | null;
+}
+
+export interface StoppedDraft {
+  version_id: string;
+  label: string;
+  stage: string;
+  stage_name: string;
+  sources_read: number;
+  claims_kept: number;
 }
 
 export interface AiUsageRow {

@@ -1225,6 +1225,10 @@ Errors:
 - `409 COST_LIMIT` (2026-10-19) when a draft spending limit is set (Settings → AI spending) and the estimate below is above it: "This draft is estimated at about US$3.40, above your limit of US$2.00. Raise the limit in Settings, or draft from fewer sources." with `details`: `{"estimate_usd": 3.4, "limit_usd": 2.0}`. The same check applies to refreshing a draft. No limit is set by default.
 
 Used by: Draft screen (Create draft map, Retry).
+- **A stopped draft is carried on (R2e, DECISIONS 127):** when `GET …/draft` reports `stopped`, this starts a job on that draft (`target_id` its version): the sources already read and the stages already done are not run again, so no new reading calls are made for them. If the sources drafted from or spine mode changed since it stopped, the stopped draft is deleted and the draft starts from the beginning.
+
+### DELETE /api/engagements/{id}/draft/stopped (R2e; DECISIONS 127)
+Delete the stopped draft and everything it read; the next draft reads every source again. Response `204`. Audit row "Deleted stopped draft" (`before: {"label", "stopped_stage"}`). Errors: `404` engagement missing, or "There is no stopped draft."; `409` "A draft map is already being made." (a draft or refresh job is queued or running).
 
 ### GET /api/engagements/{id}/draft/estimate (2026-10-19, Eric approved deep review item 5)
 What drafting this engagement now would probably cost, before it starts. Response `200`:
@@ -1267,9 +1271,11 @@ Response `200`:
  "summary": {"steps": 8, "needs_check": 0, "verified": 21, "rejected": 0,
              "open_questions": 5, "scrubbed": 0, "outside_flow": 0,
              "outside_flow_questions": 0},
- "last_refresh": null}
+ "last_refresh": null,
+ "stopped": null}
 ```
 `job` is `null` before the first draft; `version` and `summary` are `null` without a draft. `steps`: activities, decisions and approvals on the draft; `needs_check`: steps the independent verifier found only partly supported; `verified` / `rejected`: claims; `open_questions`: validation questions still open (including every gap Claude raised); `scrubbed`: names replaced by roles in Claude's answers.
+- **Keep the reading (R2e, DECISIONS 127):** a draft job that fails after at least one source's claims were stored keeps its version as a **stopped draft** (state `stopped`): never the current draft, never listed under versions, never reviewed (every review endpoint answers `409`) or published. `stopped` then is `{"version_id": "…", "label": "v0.1", "stage": "build", "stage_name": "Building the map", "sources_read": 3, "claims_kept": 21}` (`null` while a job runs, or with no stopped draft). The failed job's `error` drops " Nothing was saved." and ends "The facts already read and checked are kept: Try again carries on from Building the map without reading the documents again." (also after an unexpected error). Each stage stores its results at its end, so the stage that failed stored nothing. A draft that fails before any source's claims were stored, and a refresh, still delete everything (refresh: unchanged). A draft interrupted by a restart is carried on the same way when its run had recorded its plan.
 `job` is the newest draft or refresh job. `last_refresh` (2026-09-30): what the refresh changed, as in the refresh audit row's `after.changes`, when `job` is a finished refresh of the current draft; otherwise `null`. Errors: `404`. Used by: Draft screen.
 - **What each source gave (2026-11-27, DECISIONS 114):** `summary.sources` lists the sources the draft was made from, in the order drafted: `{"source_id": "…", "filename": "SOP section 4.pdf", "kind": "sop", "found": 120, "verified": 95, "rejected": 20, "outside_flow": 5, "steps": 14, "reasons": [{"reason": "names a role the cited passage doesn't", "count": 12}]}`. `found` counts the claims the reading stage (S1) checked from that source (`found` = `verified` + `rejected` + `outside_flow`); `steps` the draft's steps (not rejected) built from a claim of it; `reasons` the rejected ones grouped in plain words ("cites a passage that wasn't sent", "quote not found in the cited passage", "quote too long", "names a role the cited passage doesn't", "states a number the cited passage doesn't", "failed another check"), most first. Names hidden. A source deleted since is not listed. `[]` for a draft with no source links.
 

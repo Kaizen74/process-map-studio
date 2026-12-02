@@ -131,6 +131,56 @@ def set_label(session: Session, version_id: str, label: str) -> None:
         session.flush()
 
 
+STOPPED = "stopped"  # a draft that stopped part-way, kept for Try again (R2e, DECISIONS 127)
+HIDDEN = ("building", STOPPED)  # never listed or shown as a map
+
+
+def done_units(session: Session, version_id: str) -> list[str]:
+    row = session.get(MapVersion, version_id)
+    return [str(u) for u in (row.done_units or [])] if row is not None else []
+
+
+def mark_done(session: Session, version_id: str, unit: str) -> None:
+    row = session.get(MapVersion, version_id)
+    if row is not None:
+        row.done_units = [*(row.done_units or []), unit]
+        session.flush()
+
+
+def stop(session: Session, version_id: str, stage: str) -> None:
+    """Keep a draft that stopped part-way: hidden, never reviewed or published (R2e)."""
+    row = session.get(MapVersion, version_id)
+    if row is not None:
+        row.state, row.stopped_stage = STOPPED, stage
+        session.flush()
+
+
+def resume(session: Session, version_id: str) -> None:
+    """A stopped draft being carried on: a draft again while it runs."""
+    row = session.get(MapVersion, version_id)
+    if row is not None:
+        row.state, row.stopped_stage = "draft", None
+        session.flush()
+
+
+def finish(session: Session, version_id: str) -> None:
+    """A finished draft no longer needs to know which parts of its run finished."""
+    row = session.get(MapVersion, version_id)
+    if row is not None:
+        row.done_units = None
+        session.flush()
+
+
+def stopped(session: Session, engagement_id: str) -> tuple[VersionView, str] | None:
+    """The engagement's stopped draft and the stage it stopped at, if any."""
+    row = session.scalars(
+        select(MapVersion)
+        .where(MapVersion.engagement_id == engagement_id, MapVersion.state == STOPPED)
+        .order_by(MapVersion.created_at.desc(), MapVersion.id)
+    ).first()
+    return (_view(row), row.stopped_stage or "") if row is not None else None
+
+
 def building(session: Session, engagement_id: str) -> list[VersionView]:
     """Versions a refresh is still building (state `building`)."""
     rows = session.scalars(
@@ -205,7 +255,7 @@ def rows(session: Session, engagement_id: str) -> list[dict[str, Any]]:
     """Every listed version of an engagement, newest first, with its publishing facts."""
     found = session.scalars(
         select(MapVersion)
-        .where(MapVersion.engagement_id == engagement_id, MapVersion.state != "building")
+        .where(MapVersion.engagement_id == engagement_id, MapVersion.state.notin_(HIDDEN))
         .order_by(MapVersion.created_at.desc(), MapVersion.id.desc())
     )
     return [_row(r) for r in found]
@@ -466,7 +516,7 @@ def made_from(session: Session, source_ids: list[str]) -> dict[str, list[tuple[s
     rows = session.execute(
         select(VersionSource.source_id, MapVersion.label, MapVersion.state)
         .join(MapVersion, MapVersion.id == VersionSource.version_id)
-        .where(VersionSource.source_id.in_(source_ids), MapVersion.state != "building")
+        .where(VersionSource.source_id.in_(source_ids), MapVersion.state.notin_(HIDDEN))
         .order_by(MapVersion.created_at, MapVersion.id)
     )
     for source_id, label, state in rows:

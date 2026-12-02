@@ -197,7 +197,8 @@ def latest_version(
     latest = session.scalars(
         select(MapVersion)
         .where(MapVersion.engagement_id == engagement_id)
-        .where(MapVersion.state != "building")  # a refresh's half-built version is never shown
+        # A refresh's half-built version and a stopped draft are never shown (R2e).
+        .where(MapVersion.state.notin_(("building", "stopped")))
         .order_by(MapVersion.created_at.desc(), MapVersion.id)
         .limit(1)
     ).first()

@@ -741,6 +741,17 @@ class RefreshChanges(BaseModel):
     renamed: list[StepRename] = []
 
 
+class StoppedDraft(BaseModel):
+    """A draft that stopped part-way and kept what it read (R2e; DECISIONS 127)."""
+
+    version_id: str
+    label: str
+    stage: str
+    stage_name: str
+    sources_read: int
+    claims_kept: int
+
+
 class DraftState(BaseModel):
     """GET /engagements/{id}/draft: the latest draft job and the current draft."""
 
@@ -748,6 +759,7 @@ class DraftState(BaseModel):
     version: VersionView | None
     summary: DraftSummary | None
     last_refresh: RefreshChanges | None = None
+    stopped: StoppedDraft | None = None
 
 
 class DraftStarted(BaseModel):

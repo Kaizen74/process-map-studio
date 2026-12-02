@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 
 from app.actions import draft, draft_cost, run_records
 from app.domain.models import (
@@ -49,6 +49,13 @@ def draft_estimate(request: Request, engagement_id: str) -> DraftEstimate:
 @router.get("/engagements/{engagement_id}/draft")
 def get_draft(request: Request, engagement_id: str) -> DraftState:
     return unwrap(draft.get_draft(request.app.state.sessions, engagement_id))
+
+
+@router.delete("/engagements/{engagement_id}/draft/stopped", status_code=204)
+def delete_stopped(request: Request, engagement_id: str) -> Response:
+    state = request.app.state
+    unwrap(draft.delete_stopped(state.config, state.sessions, engagement_id))
+    return Response(status_code=204)
 
 
 @router.get("/versions/{version_id}/rejected-claims")

@@ -2,12 +2,20 @@
 
 In phase P3 the job reads scanned pages (S0), extracts claims from every ready source (S1) and
 checks each one as it arrives (G3-G5, G10). The later stages are listed as `later`. The draft
-version is created when the job starts and deleted again if any stage fails, so a failed draft
-leaves nothing behind but the usage of the calls it made.
+version is created when the job starts.
+
+Keep the reading (R2e, DECISIONS 127): each part of the run that finishes (a source read, a
+source's claims extracted and checked, each later stage) is recorded on the version. Every stage
+stores its results in one go at its end, so a stage that fails stores nothing. When a draft fails
+after at least one source's claims were stored, it is kept as a stopped draft (never listed,
+reviewed or published), and Try again carries on with the parts not yet done. The plan of the run
+(spine mode or not, and which sources) is recorded too: if either changed, Try again starts over.
+A draft with nothing read yet, and a refresh, are deleted as before.
 """
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
@@ -38,6 +46,7 @@ from app.domain.models import (
     RejectedClaim,
     RejectedClaims,
     SourceBreakdown,
+    StoppedDraft,
     VersionView,
 )
 from app.domain.result import Err, ErrorKind, Ok, Result
@@ -102,6 +111,14 @@ UNEXPECTED = (
 )
 
 
+STOPPED_NOTE = (
+    " The facts already read and checked are kept: Try again carries on from {stage} without "
+    "reading the documents again."
+)
+NOTHING_SAVED = " Nothing was saved."
+NO_STOPPED = "There is no stopped draft."
+
+
 def now_iso() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
@@ -135,6 +152,30 @@ def _run(
     job_id: str,
 ) -> Result[object]:
     return stage(config, sessions, ctx, version_id=version_id, job_id=job_id)  # fmt: skip
+
+
+def unexpected_message(sessions: Sessions, job_id: str) -> str:
+    """What a draft that raised an unexpected error says: kept as a stopped draft, or not."""
+    with session_scope(sessions) as session:
+        job = jobs_repo.get(session, job_id)
+        found = versions.stopped(session, job.engagement_id) if job and job.engagement_id else None
+    if found is None or job is None or found[0].id != job.target_id:
+        return UNEXPECTED
+    return UNEXPECTED.replace(NOTHING_SAVED, "") + STOPPED_NOTE.format(stage=stage_name(found[1]))
+
+
+def plan_unit(spine_mode: bool, source_ids: list[str]) -> str:
+    """What a stopped draft must still match to be carried on (R2e)."""
+    digest = hashlib.sha256(",".join(sorted(source_ids)).encode()).hexdigest()[:16]
+    return f"plan:{'spine' if spine_mode else 'free'}:{digest}"
+
+
+def stage_unit(sid: str, stage: Stage) -> str:
+    return f"{sid}:{stage.__module__.rsplit('.', 1)[-1]}.{stage.__name__}"
+
+
+def stage_name(sid: str) -> str:
+    return next((name for s, name in STAGES if s == sid), sid)
 
 
 def _lint(
@@ -175,11 +216,13 @@ def start_draft(
             return Err(ErrorKind.CONFLICT, HAS_STEPS, {"version_id": draft.id})
         if draft is None and versions.latest_published(session, engagement_id) is not None:
             return Err(ErrorKind.CONFLICT, PUBLISHED)
+        # R2e: a stopped draft is carried on (run_draft starts over if its plan changed).
+        stopped = versions.stopped(session, engagement_id)
         job = jobs_repo.create(
             session,
             engagement_id=engagement_id,
             job_type=DRAFT_JOB,
-            target_id=None,
+            target_id=stopped[0].id if stopped else None,
             stages=initial_stages(),
         )
     enqueue(job.id)
@@ -279,18 +322,17 @@ class _Progress:
 
 
 def discard_unfinished(sessions: Sessions, job: JobView) -> None:
-    """A job run again (after a restart) first removes its half-built version."""
-    if job.type == DRAFT_JOB and job.target_id:
-        with session_scope(sessions) as session:
-            versions.delete(session, job.target_id)
-    elif job.type == REFRESH_JOB and job.engagement_id:
+    """A refresh run again (after a restart) first removes its half-built version. A draft's
+    version is carried on, or removed, by run_draft itself (R2e)."""
+    if job.type == REFRESH_JOB and job.engagement_id:
         with session_scope(sessions) as session:
             for half in versions.building(session, job.engagement_id):
                 versions.delete(session, half.id)
 
 
 def run_draft(config: AppConfig, sessions: Sessions, job_id: str) -> Result[str]:
-    """Run one draft job; on failure its version and everything stored for it are deleted."""
+    """Run one draft job. On failure its version is kept as a stopped draft when something was
+    read, else deleted with everything stored for it (R2e)."""
     with session_scope(sessions) as session:
         job = jobs_repo.get(session, job_id)
     if job is None or job.engagement_id is None:
@@ -312,14 +354,6 @@ def run_draft(config: AppConfig, sessions: Sessions, job_id: str) -> Result[str]
         if refreshing and (earlier is None or earlier.id != job.target_id):
             progress.fail()
             return Err(ErrorKind.CONFLICT, NOT_CURRENT)
-        version = versions.create(
-            session,
-            engagement_id=engagement_id,
-            label=next_label(earlier.label if earlier else None),
-            state=BUILDING if refreshing else "draft",
-        )
-        if not refreshing:
-            jobs_repo.update(session, job_id, target_id=version.id)
         # A policy or charter states what the organisation intends, not how the process runs: it
         # feeds intent statements only (§3.16, constraint 25), never the steps (P13a).
         ready = [
@@ -327,29 +361,64 @@ def run_draft(config: AppConfig, sessions: Sessions, job_id: str) -> Result[str]
             for s in sources_repo.list_for_engagement(session, engagement_id)
             if s.text_status == "ready" and s.kind != SourceKind.POLICY_OR_CHARTER.value
         ]
-        map_repo.add_version_sources(session, version.id, [s.id for s in ready])
+        # In spine mode (a locked stage, DECISIONS 124) the claims are fitted to the common steps
+        # instead of grouped into new steps, and the stages become the map's phases once built.
+        spine_mode = s2_fit.in_spine_mode(session, engagement_id)
+        plan = plan_unit(spine_mode, [s.id for s in ready])
+        # R2e: a stopped draft (or one a restart interrupted) is carried on if its plan holds.
+        carried = versions.get(session, job.target_id) if job.target_id and not refreshing else None
+        if carried is not None and plan in versions.done_units(session, carried.id):
+            versions.resume(session, carried.id)
+            version = carried
+        else:
+            if carried is not None:
+                versions.delete(session, carried.id)
+            version = versions.create(
+                session,
+                engagement_id=engagement_id,
+                label=next_label(earlier.label if earlier else None),
+                state=BUILDING if refreshing else "draft",
+            )
+            if not refreshing:
+                jobs_repo.update(session, job_id, target_id=version.id)
+            map_repo.add_version_sources(session, version.id, [s.id for s in ready])
+            versions.mark_done(session, version.id, plan)
+        done = set(versions.done_units(session, version.id))
+
+    def finished(unit: str) -> None:
+        with session_scope(sessions) as session:
+            versions.mark_done(session, version.id, unit)
 
     def failed(err: Err) -> Err:
+        stopped_at = next((s.id for s in progress.stages if s.status == "running"), "read")
         progress.fail()
         with session_scope(sessions) as session:
-            versions.delete(session, version.id)
-        return err
+            units = versions.done_units(session, version.id)
+            if refreshing or not any(u.startswith("extract:") for u in units):
+                versions.delete(session, version.id)
+                return err
+            versions.stop(session, version.id, stopped_at)
+        note = STOPPED_NOTE.format(stage=stage_name(stopped_at))
+        return Err(err.kind, err.message.replace(NOTHING_SAVED, "") + note, err.details,
+                   err.api_code)  # fmt: skip
 
     try:
         for source in ready:
-            if source.format == "pdf" and source.ocr_pages:
+            if source.format == "pdf" and source.ocr_pages and f"read:{source.id}" not in done:
                 match s0_normalise.read_scanned_pages(
                     config, sessions, ctx.reading(), source_id=source.id, job_id=job_id
                 ):
                     case Err() as err:
                         return failed(err)
                     case Ok():
-                        pass
+                        finished(f"read:{source.id}")
         progress.done("read")
         progress.progress(READ_SHARE)
 
         progress.start("extract", "check")
         for index, source in enumerate(ready, start=1):
+            if f"extract:{source.id}" in done:
+                continue
             match s1_extract.extract_source(
                 config,
                 sessions,
@@ -361,16 +430,12 @@ def run_draft(config: AppConfig, sessions: Sessions, job_id: str) -> Result[str]
                 case Err() as err:
                     return failed(err)
                 case Ok():
-                    pass
+                    finished(f"extract:{source.id}")
             share = READ_SHARE + (EXTRACT_SHARE - READ_SHARE) * index / max(len(ready), 1)
             progress.progress(share)
         progress.done("extract", "check")
 
-        # The later stages, each on everything stored so far (PRD §3.7). In spine mode (a locked
-        # stage, DECISIONS 124) the claims are fitted to the common steps instead of grouped into
-        # new steps, and the stages become the map's phases once it is built.
-        with session_scope(sessions) as session:
-            spine_mode = s2_fit.in_spine_mode(session, engagement_id)
+        # The later stages, each on everything stored so far (PRD §3.7).
         group: Stage = s2_fit.fit if spine_mode else s2_canonicalise.canonicalise
         build: list[Stage] = [s3c_sensemaking.sense, s4_assemble.assemble]
         if spine_mode:
@@ -387,12 +452,15 @@ def run_draft(config: AppConfig, sessions: Sessions, job_id: str) -> Result[str]
             if not skipped:
                 progress.start(sid)
             for stage in stages:
+                if (unit := stage_unit(sid, stage)) in done:
+                    continue  # R2e: done before the draft stopped
                 # R2a (DECISIONS 123): reading stages use the reading model.
                 stage_ctx = ctx.reading() if stage in READING_STAGES else ctx
                 if isinstance(
                     outcome := _run(stage, config, sessions, stage_ctx, version.id, job_id), Err
                 ):
                     return failed(outcome)
+                finished(unit)
             if skipped:
                 progress.skip(sid)
             else:
@@ -439,6 +507,7 @@ def run_draft(config: AppConfig, sessions: Sessions, job_id: str) -> Result[str]
                 if old.id != version.id and versions.reviewed_count(session, old.id) == 0:
                     versions.delete(session, old.id)
             versions.set_run_record(session, version.id, record, codebook_version)
+            versions.finish(session, version.id)
             result_id = version.id
         # PDF pictures suggested on the steps whose verified evidence cites their page (P8).
         images_action.attach_suggestions(session, result_id)
@@ -601,8 +670,45 @@ def get_draft(sessions: Sessions, engagement_id: str) -> Result[DraftState]:
                 version=current,
                 summary=_summary(session, current.id) if current else None,
                 last_refresh=last_refresh(session, job, current.id) if current else None,
+                stopped=None if unfinished else _stopped(session, engagement_id),
             )
         )
+
+
+def _stopped(session: Session, engagement_id: str) -> StoppedDraft | None:
+    found = versions.stopped(session, engagement_id)
+    if found is None:
+        return None
+    version, stage = found
+    units = versions.done_units(session, version.id)
+    return StoppedDraft(
+        version_id=version.id,
+        label=version.label,
+        stage=stage,
+        stage_name=stage_name(stage),
+        sources_read=sum(1 for u in units if u.startswith("extract:")),
+        claims_kept=claims.counts(session, version.id).get("verified", 0),
+    )
+
+
+def delete_stopped(config: AppConfig, sessions: Sessions, engagement_id: str) -> Result[None]:
+    """Delete a stopped draft and what it read; the next draft starts from the beginning."""
+    with session_scope(sessions) as session:
+        if engagements_repo.get(session, engagement_id) is None:
+            return Err(ErrorKind.NOT_FOUND, ENGAGEMENT_MISSING)
+        latest = _latest_map_job(session, engagement_id)
+        if latest is not None and latest.status in jobs_repo.UNFINISHED:
+            return Err(ErrorKind.CONFLICT, BUSY, {"job_id": latest.id})
+        found = versions.stopped(session, engagement_id)
+        if found is None:
+            return Err(ErrorKind.NOT_FOUND, NO_STOPPED)
+        version, stage = found
+        versions.delete(session, version.id)
+        audit.record(session, actor=actor_name(config), action="Deleted stopped draft",
+                     target_type="version", target_id=version.id, engagement_id=engagement_id,
+                     before={"label": version.label, "stopped_stage": stage},
+                     after=None)  # fmt: skip
+    return Ok(None)
 
 
 def _first_passage(

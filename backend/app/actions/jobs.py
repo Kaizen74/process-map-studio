@@ -84,9 +84,10 @@ def _run_read(config: AppConfig, sessions: Sessions, job: JobView) -> None:
 def _run_draft(config: AppConfig, sessions: Sessions, job: JobView) -> None:
     try:
         result = draft.run_draft(config, sessions, job.id)
-    except Exception as exc:  # the draft's version was already removed by run_draft
+    except Exception as exc:  # run_draft already removed its version, or kept it stopped (R2e)
         log.exception("Draft job %s failed", job.id)
-        result = Err(ErrorKind.IO, draft.UNEXPECTED, {"type": type(exc).__name__})
+        message = draft.unexpected_message(sessions, job.id)
+        result = Err(ErrorKind.IO, message, {"type": type(exc).__name__})
     with session_scope(sessions) as session:
         match result:
             case Ok(value=message):
