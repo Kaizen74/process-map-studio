@@ -200,3 +200,23 @@ class CandidateChoice(BaseModel):
     name: str | None = None
     kind: SpineKind = "activity"
     element_id: str | None = None
+
+
+# --- The review queue of a draft on common steps (R2d; DECISIONS 126) -------------------------
+
+
+class ReviewItem(BaseModel):
+    #: decision_rights · role_conflict · no_evidence · candidate · partial · low_confidence
+    kind: str
+    title: str
+    detail: str
+    element_id: str | None
+    code: str | None
+
+
+class ReviewQueue(BaseModel):
+    spine_mode: bool
+    total: int
+    limit: int
+    items: list[ReviewItem]
+    rejected_claims: int

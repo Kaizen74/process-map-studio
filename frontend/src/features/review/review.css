@@ -370,3 +370,42 @@
   gap: var(--space-8);
   flex-wrap: wrap;
 }
+
+/* The review queue of a draft on common steps (PRD §3.21, R2d). */
+.review-queue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12);
+  border: var(--line-hairline) solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.review-queue__title {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+}
+.review-queue__line,
+.review-queue__detail {
+  margin: 0;
+  color: var(--ink-2);
+}
+.review-queue__list {
+  margin: 0;
+  padding-left: var(--space-20);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.review-queue__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.review-queue__item-title {
+  margin: 0;
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+}

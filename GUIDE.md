@@ -284,6 +284,10 @@ A typical engagement, start to finish (each step has its own section above):
 9. After the SME session, **Reopen as new draft** on **Published**, make the changes and publish the next version.
 
 ## What changed recently
+- 2026-12-02: **A review queue for drafts on common steps** (R2d):
+  - Review shows a **Review queue**: at most 20 things that need you, the most important first. Unclear decision rights come first, then sources that disagree on who does a step, common steps with no evidence yet, facts that fit no common step, partly supported steps and steps with thin evidence. Each opens its step.
+  - When the queue is dealt with, **Confirm the remaining n steps** under What to do next confirms the steps that raised nothing, in one go. Nothing is confirmed until you press it.
+  - Validation questions about steps are capped at 15, most important first. A common step no source describes gets a question of its own.
 - 2026-12-01: **Drafts on common steps: order, checks and limits** (R2c):
   - The map keeps your common steps in the order you agreed; Claude adds only the exits of decisions and approvals and the rework paths the sources describe.
   - The independent check now looks at every decision and approval and a fixed tenth of the other steps, which costs less. The quality card's **Checked by risk** line says what was checked.

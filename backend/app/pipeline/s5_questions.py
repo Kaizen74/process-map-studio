@@ -8,6 +8,12 @@ was asked (G8), however many there are, except one about another flow (DECISIONS
 whose drafting set claims about other flows aside, an unknown that points only at passages no
 step of the map uses is set aside with them (`questions_aside`), listed, never dropped.
 
+In spine mode (R2d, DECISIONS 126) there is no per-phase limit: at most 15 questions about steps
+in all, ranked like the review queue (contested, then a common step with no evidence yet, then
+partial support, documented only, inferred, low confidence). A common step with no evidence yet
+gets a templated question, with its code, and no call. Claude's open questions are still all asked
+(G8), so only those can take the total above 15.
+
 Claude only words the step questions. A question that names a number the step's claims and
 divergence notes don't state is replaced by a plain template; names are scrubbed (G10). When no
 step needs a question, no call is made.
@@ -27,6 +33,7 @@ from app.domain.enums import Provenance, ReviewStatus, SourceKind, SourceState
 from app.domain.graph import QuestionRecord
 from app.domain.models import AiCallRecord
 from app.domain.result import Err, ErrorKind, Ok, Result
+from app.pipeline import s2_fit
 from app.pipeline.context import AiContext, ai_failure, calls_in, format_failure, record_calls
 from app.pipeline.s2_canonicalise import claims_text
 from app.pipeline.s3_calibrate import StepRef, step_refs
@@ -58,6 +65,12 @@ NO_INTERVIEW_TEMPLATES = TEMPLATES | {
         "in practice?"
     ),
 }
+SPINE_MAX = 15
+SPINE_ORDER = ("contested", "no_evidence", "partial_support", "documented_only", "inferred",
+               "low_confidence")  # fmt: skip
+NO_EVIDENCE = (
+    'No passage read describes "{name}" (stage {stage}). Is it done in practice, and who does it?'
+)
 FORMAT_FAILED = (
     "Claude's answer for 'Writing validation questions' didn't match the expected format twice. "
     "Nothing was saved. Try again, or use Copy details to report it."
@@ -95,8 +108,42 @@ def reason_for(step: StepRef) -> str | None:
     return None
 
 
-def needed(session: Session, version_id: str) -> list[Needed]:
-    """The steps that need a question, at most `PER_PHASE` per phase, in priority order."""
+@dataclass(frozen=True, slots=True)
+class Missing:
+    """A common step with no evidence yet (spine mode)."""
+
+    name: str
+    stage: str
+    phase_id: str | None
+
+
+def missing_steps(session: Session, version_id: str, engagement_id: str) -> list[Missing]:
+    """The locked common steps not on the map, in order, each with its stage's phase."""
+    keys = map_repo.stable_keys(session, version_id)
+    phases = {p.name: p.id for p in map_repo.phases(session, version_id)}
+    return [
+        Missing(name=f"{step.code} {step.name}", stage=stage.name, phase_id=phases.get(stage.name))
+        for stage in s2_fit.locked_stages(session, engagement_id)
+        for step in stage.steps
+        if f"{s2_fit.KEY_PREFIX}{step.id}" not in keys
+    ]
+
+
+def spine_cut(reasons: list[str], missing: int) -> tuple[list[int], int]:
+    """Spine mode: which step questions (indexes into `reasons`) and how many no-evidence ones
+    are kept, at most `SPINE_MAX` in all, ranked by `SPINE_ORDER` (stable within a reason)."""
+    ranked = sorted(
+        [(SPINE_ORDER.index(r), n) for n, r in enumerate(reasons)]
+        + [(SPINE_ORDER.index("no_evidence"), len(reasons) + n) for n in range(missing)]
+    )[:SPINE_MAX]
+    steps = sorted(n for _, n in ranked if n < len(reasons))
+    return steps, len(ranked) - len(steps)
+
+
+def needed(session: Session, version_id: str, *, spine: bool = False) -> list[Needed]:
+    """The steps that need a question, at most `PER_PHASE` per phase, in priority order. In spine
+    mode, all the step questions `spine_cut` keeps instead (the caller adds the no-evidence ones
+    it counts)."""
     notes: dict[str, list[str]] = {}
     for p in map_repo.evidence(session, version_id):
         if p.evidence.element_id and p.evidence.note:
@@ -112,12 +159,17 @@ def needed(session: Session, version_id: str) -> list[Needed]:
     candidates.sort(key=lambda c: order.index(c[1]))  # stable: process order within a reason
     per_phase: dict[str | None, int] = {}
     kept = []
-    for step, reason in candidates:
+    for step, reason in [] if spine else candidates:
         phase = step.element.phase_id
         if per_phase.get(phase, 0) >= PER_PHASE:
             continue
         per_phase[phase] = per_phase.get(phase, 0) + 1
         kept.append((step, reason))
+    if spine:
+        version = versions_repo.get(session, version_id)
+        gone = len(missing_steps(session, version_id, version.engagement_id)) if version else 0
+        chosen, _ = spine_cut([r for _, r in candidates], gone)
+        kept = [candidates[n] for n in chosen]
     by_process = {s.element.id: n for n, s in enumerate(step_refs(session, version_id))}
     kept.sort(key=lambda c: by_process[c[0].element.id])
     return [
@@ -172,7 +224,16 @@ def ask(
         version = versions_repo.get(session, version_id)
         if version is None:
             return Err(ErrorKind.NOT_FOUND, "That version doesn't exist.")
-        items = needed(session, version_id)
+        spine = s2_fit.in_spine_mode(session, version.engagement_id)
+        items = needed(session, version_id, spine=spine)
+        missing = missing_steps(session, version_id, version.engagement_id) if spine else []
+        if spine:
+            reasons = [
+                r for step in step_refs(session, version_id)
+                if step.element.review_status != ReviewStatus.REJECTED.value
+                and (r := reason_for(step)) is not None
+            ]  # fmt: skip
+            missing = missing[: spine_cut(reasons, len(missing))[1]]
         rows = claims_repo.unknown_rows(session, version_id)
         claims_aside = bool(claims_repo.outside_flow_rows(session, version_id))
         on_map = {p.evidence.segment_id for p in map_repo.evidence(session, version_id)}
@@ -238,6 +299,12 @@ def ask(
             QuestionRecord(element_id=item.step.element.id, phase_id=item.step.element.phase_id,
                            question=text, reason=item.reason)
         )  # fmt: skip
+    questions += [
+        QuestionRecord(phase_id=m.phase_id, reason="no_evidence",
+                       question=redaction.hide(NO_EVIDENCE.format(name=m.name, stage=m.stage),
+                                               terms))
+        for m in missing
+    ]  # fmt: skip
     # G8: every unknown becomes a question, as Claude asked it (names already hidden in S1).
     questions += [
         QuestionRecord(question=redaction.hide(u.question, terms), reason="gap") for u in unknowns

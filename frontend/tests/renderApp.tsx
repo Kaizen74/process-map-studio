@@ -20,6 +20,8 @@ const NO_TESTING = /^GET \/api\/engagements\/[^/]+\/testing$/;
 const NO_SPINE = /^GET \/api\/engagements\/[^/]+\/spine$/;
 // A version is not drafted on common steps unless a test says so (R2b; DECISIONS 124).
 const NO_COMMON_STEPS = /^GET \/api\/versions\/[^/]+\/common-steps$/;
+// A version has no review queue unless a test says so (R2d; DECISIONS 126).
+const NO_REVIEW_QUEUE = /^GET \/api\/versions\/[^/]+\/review-queue$/;
 // No role list choices or phrases unless a test gives some (R1d; DECISIONS 121).
 const NO_ROLE_LIST = /^GET \/api\/engagements\/[^/]+\/role-list$/;
 // A document has no sections to choose unless a test gives it some (R1b; DECISIONS 119).
@@ -133,6 +135,8 @@ export function fakeApi(routes: Record<string, Handler>) {
           ? { body: { stages: [], max_steps: 15, codes_from: 1 } }
           : NO_COMMON_STEPS.test(key)
           ? { body: { spine_mode: false, stages: [], no_evidence: 0, candidates: [] } }
+          : NO_REVIEW_QUEUE.test(key)
+          ? { body: { spine_mode: false, total: 0, limit: 20, items: [], rejected_claims: 0 } }
           : NO_ROLE_LIST.test(key)
           ? { body: { lanes_from_list: false, families_linked: 0, phrases: [] } }
           : NO_OUTLINE.test(key)

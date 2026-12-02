@@ -32,6 +32,20 @@ def test_the_main_path_follows_the_common_step_order(spine_draft: Draft) -> None
     assert isinstance(free, str) and s4_assemble.ORDER_FIXED not in free
 
 
+def test_the_card_counts_the_sample_among_steps_only(spine_draft: Draft, monkeypatch: Any) -> None:
+    """Bug (found in R2d): the card drew its 10% from every element, start and end included, so
+    it could say "0 of 3 other steps" when S3b had checked one. Make start and end hash lowest."""
+    client, _eid, vid, _codes = spine_draft
+    real = s3b_verify._sample_key
+    monkeypatch.setattr(
+        s3b_verify, "_sample_key",
+        lambda eid, key: ("0" if not key.startswith("spine:") else "1") + real(eid, key),
+    )  # fmt: skip
+    card = client.get(f"/api/versions/{vid}/quality-card").json()
+    detail = {c["id"]: c for c in card["checks"]}["Q14"]["detail"]
+    assert "and 1 of 3 other steps" in detail
+
+
 def test_the_independent_check_runs_by_risk(spine_draft: Draft) -> None:
     client, _eid, vid, _codes = spine_draft
     rows = client.get("/api/settings/usage", params={"limit": 500}).json()["items"]

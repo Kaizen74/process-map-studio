@@ -43,7 +43,7 @@ OUT = "Out of scope: listed under Outside this flow."
 NEW_STEP = "New common step {code} {name}: drawn at the next refresh."
 
 
-def _view(session: Session, version_id: str, engagement_id: str) -> CommonStepsView:
+def view(session: Session, version_id: str, engagement_id: str) -> CommonStepsView:
     stages = s2_fit.locked_stages(session, engagement_id)
     by_key = {e.stable_key: e.id for e in map_repo.elements(session, version_id)}
     terms = redaction.name_replacements(session, engagement_id)
@@ -88,7 +88,7 @@ def common_steps(sessions: Sessions, version_id: str) -> Result[CommonStepsView]
         version = versions_repo.get(session, version_id)
         if version is None:
             return Err(ErrorKind.NOT_FOUND, VERSION_MISSING)
-        return Ok(_view(session, version_id, version.engagement_id))
+        return Ok(view(session, version_id, version.engagement_id))
 
 
 def _invalid(field: str, message: str) -> Err:
@@ -137,4 +137,4 @@ def decide(
                      target_type="spine_candidate", target_id=candidate_id, engagement_id=eid,
                      version_id=found.version_id,
                      after={"action": body.action, "claims": len(claim_ids)})  # fmt: skip
-        return Ok(_view(session, found.version_id, eid))
+        return Ok(view(session, found.version_id, eid))

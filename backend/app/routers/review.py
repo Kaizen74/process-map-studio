@@ -12,6 +12,7 @@ from app.actions import (
     next_steps,
     questions,
     review,
+    review_queue,
 )
 from app.domain.graph import ElementDetail, GraphEdge
 from app.domain.models import (
@@ -35,6 +36,7 @@ from app.domain.models import (
     SystemOfRecordInput,
     WorkTypeInput,
 )
+from app.domain.spine import ReviewQueue
 from app.routers.http import unwrap
 
 router = APIRouter(prefix="/api", tags=["review"])
@@ -49,6 +51,11 @@ def _review(request: Request, element_id: str, action: str) -> ElementDetail:
 def get_next_steps(request: Request, version_id: str) -> NextSteps:
     state = request.app.state
     return unwrap(next_steps.next_steps(state.config, state.sessions, version_id))
+
+
+@router.get("/versions/{version_id}/review-queue")
+def get_review_queue(request: Request, version_id: str) -> ReviewQueue:
+    return unwrap(review_queue.review_queue(request.app.state.sessions, version_id))
 
 
 @router.post("/versions/{version_id}/accept-remaining")

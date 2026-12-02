@@ -9,6 +9,7 @@ import {
 } from "../../components/common";
 import { NextStepsList } from "../../components/quality";
 import { useToast } from "../../components/shell";
+import { useReviewQueue } from "../../hooks/useReviewQueue";
 import {
   useAcceptRemaining,
   useDiscardSuggestions,
@@ -45,6 +46,8 @@ export function NextStepsCard({
   const accept = useAcceptRemaining(versionId, engagementId);
   const discard = useDiscardSuggestions(versionId, engagementId);
   const toast = useToast();
+  // R2d (DECISIONS 126): on common steps, the bulk button confirms the steps that raised no item.
+  const onSpine = useReviewQueue(versionId).data?.spine_mode === true;
   const [accepting, setAccepting] = useState<NextStep | null>(null);
   const [scope, setScope] = useState(WHOLE_MAP);
   const [discarding, setDiscarding] = useState<NextStep | null>(null);
@@ -63,9 +66,9 @@ export function NextStepsCard({
       onSuccess: (result) => {
         setAccepting(null);
         const left = result.skipped.length
-          ? ` ${plural(result.skipped.length, "step")} still need you: ${result.skipped.map((s) => s.label).join(", ")}.`
+          ? ` ${plural(result.skipped.length, "step")} still ${result.skipped.length === 1 ? "needs" : "need"} you: ${result.skipped.map((s) => s.label).join(", ")}.`
           : "";
-        toast(`Accepted ${plural(result.accepted, "step")} as drafted.${left}`);
+        toast(`${onSpine ? "Confirmed" : "Accepted"} ${plural(result.accepted, "step")} as drafted.${left}`);
       },
     });
   }
@@ -97,7 +100,9 @@ export function NextStepsCard({
                 setAccepting(step);
               }}
             >
-              Accept {plural(step.bulk, "step")} as drafted…
+              {onSpine
+                ? `Confirm the remaining ${plural(step.bulk, "step")}…`
+                : `Accept ${plural(step.bulk, "step")} as drafted…`}
             </Button>
           )}
         </>
@@ -166,14 +171,18 @@ export function NextStepsCard({
 
       <Dialog
         open={accepting !== null}
-        title="Accept steps as drafted?"
-        description="They are confirmed as Claude drafted them and locked against refreshing the draft, as if you confirmed each one. Steps with a problem to fix or only partly supported evidence stay for you."
+        title={onSpine ? "Confirm the remaining steps?" : "Accept steps as drafted?"}
+        description={
+          onSpine
+            ? "They raised no review queue item. They are confirmed as drafted and locked against refreshing the draft, as if you confirmed each one, and the audit log lists each step. Steps with a queue item or a problem to fix stay for you."
+            : "They are confirmed as Claude drafted them and locked against refreshing the draft, as if you confirmed each one. Steps with a problem to fix or only partly supported evidence stay for you."
+        }
         onClose={() => setAccepting(null)}
         actions={
           <>
             <Button onClick={() => setAccepting(null)}>Cancel</Button>
             <Button variant="primary" onClick={confirmAccept}>
-              {accept.isPending ? "Accepting…" : "Accept"}
+              {accept.isPending ? (onSpine ? "Confirming…" : "Accepting…") : onSpine ? "Confirm" : "Accept"}
             </Button>
           </>
         }

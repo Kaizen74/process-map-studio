@@ -91,6 +91,13 @@ export function WorkbenchTabs({
 }: WorkbenchTabsProps) {
   const asked = TAB_IDS.find((id) => id === initialTab);
   const [tab, setTab] = useState<TabId>(asked ?? "raci");
+  // A link on this screen asks for a tab again (the review queue's "See them under Rejected
+  // claims", R2d): follow it, adjusting state while rendering as React recommends.
+  const [followed, setFollowed] = useState(asked);
+  if (asked !== followed) {
+    setFollowed(asked);
+    if (asked) setTab(asked);
+  }
   const toast = useToast();
   const questions = useQuestions(versionId);
   const rejected = useRejectedClaims(versionId);
@@ -127,10 +134,10 @@ export function WorkbenchTabs({
   const shown = tabs.some((t) => t.id === tab) ? tab : "raci";
   // Arriving for a tab (from the Draft screen): bring it into view once it is there.
   const box = useRef<HTMLDivElement>(null);
-  const arrived = useRef(false);
+  const arrived = useRef<TabId | null>(null);
   useEffect(() => {
-    if (asked && shown === asked && !arrived.current) {
-      arrived.current = true;
+    if (asked && shown === asked && arrived.current !== asked) {
+      arrived.current = asked;
       box.current?.scrollIntoView?.({ block: "start" });
     }
   }, [asked, shown]);

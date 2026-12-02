@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.actions import publish as publish_action
 from app.actions import quality as quality_action
+from app.actions import review_queue
 from app.actions import versions as versions_action
 from app.actions.engagements import actor_name
 from app.actions.review import DRAFT_STATE, NOT_A_DRAFT
@@ -28,6 +29,7 @@ from app.domain.models import (
     SkippedStep,
 )
 from app.domain.result import Err, ErrorKind, Ok, Result
+from app.pipeline import s2_fit
 from app.repositories import audit
 from app.repositories import elements as map_repo
 from app.repositories import versions as versions_repo
@@ -48,14 +50,17 @@ def _blockers(config: AppConfig, session: Session, version_id: str) -> list[Publ
     return publish_action.blockers(config, session, version_id, card)
 
 
-def _must_fix(found: list[PublishBlocker]) -> dict[str, str]:
-    """Step id → why it can't be accepted as drafted (first reason wins)."""
+def _must_fix(session: Session, version_id: str, found: list[PublishBlocker]) -> dict[str, str]:
+    """Step id → why it can't be accepted as drafted (first reason wins). On common steps also
+    the steps that raised a review queue item (R2d, DECISIONS 126)."""
     reasons: dict[str, str] = {}
     for b in found:
         if b.element_id and b.type == "lint_failure":
             reasons.setdefault(b.element_id, FIX_FIRST.format(message=b.message))
         elif b.element_id and b.type == "needs_check":
             reasons.setdefault(b.element_id, PARTLY)
+    for element_id, reason in review_queue.held(session, version_id).items():
+        reasons.setdefault(element_id, reason)
     return reasons
 
 
@@ -78,6 +83,8 @@ def next_steps(config: AppConfig, sessions: Sessions, version_id: str) -> Result
             return Err(ErrorKind.CONFLICT, ONLY_DRAFTS)
         found = _blockers(config, session, version_id)
         pictures = map_repo.suggested_image_count(session, version_id)
+        must_fix = _must_fix(session, version_id, found)
+        on_spine = s2_fit.in_spine_mode(session, version.engagement_id)
 
     def items(types: set[str]) -> list[NextStepItem]:
         return [NextStepItem(message=b.message, element_id=b.element_id)
@@ -87,7 +94,7 @@ def next_steps(config: AppConfig, sessions: Sessions, version_id: str) -> Result
     check = items({"needs_check"})
     merges = items({"pending_merge"})
     unreviewed = [b.element_id for b in found if b.type == "unreviewed_element"]
-    acceptable = len(set(unreviewed) - set(_must_fix(found)))
+    acceptable = len(set(unreviewed) - set(must_fix))
     steps: list[NextStep] = []
     if fix:
         steps.append(NextStep(
@@ -113,6 +120,13 @@ def next_steps(config: AppConfig, sessions: Sessions, version_id: str) -> Result
             if acceptable
             else "Fix the problems above first; then confirm, edit or reject these."
         )
+        if on_spine:  # R2d: review by exception
+            detail = (
+                f"Deal with the review queue first; then confirm the remaining {acceptable} that "
+                "raised no item."
+                if acceptable
+                else "Each one raised a review queue item: open them from the queue."
+            )
         steps.append(NextStep(
             key="review_steps", title=f"Review {plural(len(unreviewed), 'step')}", detail=detail,
             count=len(unreviewed), bulk=acceptable, items=[]))  # fmt: skip
@@ -143,7 +157,7 @@ def accept_remaining(
             return Err(ErrorKind.VALIDATION, NO_PHASE, {"field": "phase_id"})
         found = _blockers(config, session, version_id)
         waiting = {b.element_id for b in found if b.type == "unreviewed_element"}
-        reasons = _must_fix(found)
+        reasons = _must_fix(session, version_id, found)
         accepted: list[str] = []
         skipped: list[SkippedStep] = []
         for e in map_repo.elements(session, version_id):

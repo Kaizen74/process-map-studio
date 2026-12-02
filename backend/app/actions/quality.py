@@ -22,7 +22,7 @@ from app.actions import versions as versions_action
 from app.actions.engagements import actor_name
 from app.config import DESIGN_TOKENS_FILE, FONTS_DIR, AppConfig
 from app.db import session_scope
-from app.domain.enums import VerificationStatus, VersionState
+from app.domain.enums import ElementKind, VerificationStatus, VersionState
 from app.domain.exports import (
     ExportCapability,
     ExportCause,
@@ -54,6 +54,7 @@ FORMATS = ("md", "json", "csv", "html")
 # The reality-gap finding types of Analysis A (B.22, §3.12.7) shown in §7.3 section 3.
 REALITY_GAPS = {"known_adaptation", "unknown_rule", "disclosure_gap", "control_gap",
                 "constraint_mismatch"}  # fmt: skip
+STEP_KINDS = {ElementKind.ACTIVITY.value, ElementKind.DECISION.value, ElementKind.APPROVAL.value}
 
 
 def _dominant(counts: dict[str, int]) -> str:
@@ -279,7 +280,10 @@ def _card_for(config: AppConfig, session: Session, version_id: str) -> QualityCa
     stages = s2_fit.locked_stages(session, version.engagement_id)
     checked: list[str] | None = None
     if stages and settings_action.switched_on(config, "VERIFIER_ENABLED"):
-        kinds = [(e.kind, e.stable_key) for e in graph.elements]
+        # The steps S3b chose from: the steps with claims (start and end are never steps).
+        with_claims = map_repo.element_claims(session, version_id)
+        kinds = [(e.kind, e.stable_key) for e in graph.elements
+                 if e.kind in STEP_KINDS and with_claims.get(e.id)]  # fmt: skip
         checked = sorted(s3b_verify.checked_by_risk(version.engagement_id, kinds))
     return quality.build_quality_card(
         QualityInput(
