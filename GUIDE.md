@@ -284,6 +284,7 @@ A typical engagement, start to finish (each step has its own section above):
 9. After the SME session, **Reopen as new draft** on **Published**, make the changes and publish the next version.
 
 ## What changed recently
+- 2026-12-02: **Ready for the pilot.** A live check of the new common-steps instructions on the fictional sample, and a step-by-step pilot guide (docs/pilot/R2_pilot_guide.md) with a results table to send back.
 - 2026-12-02: **A draft that stops part-way keeps what it read** (R2e):
   - If drafting stops (for example at Building the map), the Draft screen says "Draft v0.1 stopped at Building the map" and what was kept.
   - **Try again** carries on from that stage. It doesn't read your documents again, so you don't pay for the reading twice.

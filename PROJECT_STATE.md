@@ -19,7 +19,8 @@ Process Map Studio is a local app for Eric (non-technical owner) that turns SME 
 - **R2c is built** (DECISIONS 125): S4 version 5 keeps the common step order in spine mode; the independent check runs by risk (decisions, approvals and a fixed 10%); quality card Q13 Stage limits (hard) and Q14 Checked by risk; stages capped at 7.
 - **R2d is built** (DECISIONS 126): review queue (at most 20, ranked), Confirm the remaining steps holds back steps with an item, at most 15 step questions plus one per common step with no evidence; Q14 sample-count bug fixed.
 - **R2e is built** (DECISIONS 127): a draft that fails after reading is kept as a stopped draft; Try again carries on with the parts not yet done (no new reading calls); delete it from the Draft screen. A failed refresh is still deleted. R2 is complete.
-- **Next: the live pilot** on Eric's machine (Section 04 Accept & Secure, SIN), after the live evaluations of SP_propose, S2_fit and S4 v5.
+- **Pilot ready** (DECISIONS 128): the R2 live check (`tests/live/test_live_spine.py`, fictional sample, Eric's key) and the pilot guide `docs/pilot/R2_pilot_guide.md`.
+- **Next: Eric runs the live check, then the pilot** on the agreed stage of his own SOP, and sends the results table; then record them in DECISIONS and act on any missed target.
 - Change requests for the other apps, all optional: `docs/sibling_change_requests/`.
 - Flagged to Eric: `org_structure_PAX.csv` is in two public sibling repositories.
 
