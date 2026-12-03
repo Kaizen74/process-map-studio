@@ -89,6 +89,9 @@ class ExportRealityGap(BaseModel):
 
 class ExportInput(BaseModel):
     graph: Graph
+    #: DECISIONS 131: element ID → (its stage's name, the stage's position) for a step drafted on
+    #: the common steps; the Workbench step file's Stage and Stage order columns.
+    stage_of: dict[str, tuple[str, int]] = {}
     sources: list[SourceEntry]
     #: ISO date and time the version was published ("" while it is a draft).
     published_at: str

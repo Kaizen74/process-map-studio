@@ -81,6 +81,38 @@ def test_role_families_are_imported_as_lanes(client: TestClient) -> None:
     }  # fmt: skip
 
 
+def test_a_job_title_that_names_another_lane_stays_with_it(client: TestClient) -> None:
+    """Cross-app scan (DECISIONS 130, 131): Org Modeling files "Shift Supervisor" under Ramp
+    handling. A unit that maps the shift supervisor as a lane of its own keeps it there: the title
+    never becomes a second lane's other name, and the preview and the result say so."""
+    eid = engagement(client)
+    ramp = client.post(f"/api/engagements/{eid}/roles", json={"name": "Ramp handling"}).json()
+    client.post(f"/api/engagements/{eid}/roles", json={"name": "Shift supervisor"})
+    client.post(
+        f"/api/engagements/{eid}/roles", json={"name": "Duty lead", "aliases": ["Load controller"]}
+    )
+    file = org_file()
+    file["findings"][1]["titles"] = ["Ramp agent", "Shift Supervisor"]
+    preview = client.post(f"/api/engagements/{eid}/role-families/preview", json={"file": file})
+    found = {f["ref"]: f for f in preview.json()["families"]}
+    assert found["RF-02"]["taken"] == [{"title": "Shift Supervisor", "lane": "Shift supervisor"}]
+    assert found["RF-01"]["taken"] == [{"title": "Load controller", "lane": "Duty lead"}]
+    applied = client.post(f"/api/engagements/{eid}/role-families",
+                          json={"file": file, "refs": ["RF-01", "RF-02"]}).json()  # fmt: skip
+    lanes = {r["name"]: r for r in applied["roles"]}
+    assert lanes["Ramp handling"]["id"] == ramp["id"]
+    assert lanes["Ramp handling"]["aliases"] == ["Ramp agent"]
+    assert (
+        lanes["Shift supervisor"]["aliases"] == []
+        and lanes["Shift supervisor"]["family_ref"] is None
+    )
+    assert lanes["Load control"]["aliases"] == ["Load control officer"]  # a new lane, too
+    assert applied["taken"] == [
+        {"title": "Load controller", "lane": "Duty lead"},
+        {"title": "Shift Supervisor", "lane": "Shift supervisor"},
+    ]
+
+
 def test_wrong_files_and_codes_are_refused_in_plain_words(client: TestClient) -> None:
     eid = engagement(client)
     url = f"/api/engagements/{eid}/role-families"
@@ -201,3 +233,25 @@ def test_a_phrase_can_be_dismissed(strict_draft: tuple[TestClient, str, str]) ->
     assert gone.status_code == 200, gone.text
     assert gone.json()["phrases"] == []
     assert client.put("/api/role-phrases/missing", json={"dismiss": True}).status_code == 404
+
+
+def test_a_lane_takes_its_compass_role_from_org_modeling_when_it_is_clear(
+    client: TestClient,
+) -> None:
+    """DECISIONS 131: Org Modeling's anchor roles (OM1) give a lane its Compass role, only when the
+    family names exactly one, the hand-off offers it and the lane has none of its own."""
+    from tests.unit.test_countries_start import start_country
+
+    eid = start_country(client, "belmar").json()["id"]
+    file = org_file()
+    file["findings"][0]["anchor_refs"] = ["RL-003"]  # Load control: one, offered
+    file["findings"][1]["anchor_refs"] = ["RL-001", "RL-004"]  # Ramp handling: two
+    file["findings"][2]["anchor_refs"] = ["RL-999"]  # Cargo acceptance: not in the hand-off
+    applied = client.post(f"/api/engagements/{eid}/role-families",
+                          json={"file": file, "refs": ["RF-01", "RF-02", "RF-05"]})  # fmt: skip
+    assert applied.status_code == 200, applied.text
+    lanes = {r["name"]: r for r in applied.json()["roles"]}
+    assert applied.json()["anchored"] == 1
+    assert lanes["Load control"]["compass_role_ref"] == "RL-003"
+    assert lanes["Ramp handling"]["compass_role_ref"] is None
+    assert lanes["Cargo acceptance"]["compass_role_ref"] is None

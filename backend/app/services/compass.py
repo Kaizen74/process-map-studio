@@ -5,6 +5,7 @@ ignored; every ID is passed on exactly as written."""
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from app.domain.compass import (
@@ -13,6 +14,7 @@ from app.domain.compass import (
     HandoffPilot,
     HandoffPreview,
     HandoffPrinciple,
+    HandoffStage,
 )
 from app.domain.result import Err, ErrorKind, Ok, Result
 
@@ -51,6 +53,30 @@ def _dicts(value: Any) -> list[dict[str, Any]]:
 
 def _dict(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
+
+
+STAGE_REF = re.compile(r"^ST-\d{1,3}$")
+MAX_STAGES = 7  # as Process Map Studio's own limit (E5) and the Compass's (CC1)
+STAGE_NAME_LIMIT, WHEN_LIMIT = 80, 200
+
+
+def stages_of(pilot: dict[str, Any], entry: dict[str, Any]) -> list[HandoffStage]:
+    """The pilot's stages (CC1, DECISIONS 131): `pilots[].stages`, else the Process Map Studio
+    entry's copy; in their order, each with a ref `ST-n` and a name, at most 7, no repeats."""
+    listed = _dicts(pilot.get("stages")) or _dicts(entry.get("stages"))
+    found: list[HandoffStage] = []
+    for n, raw in enumerate(listed, start=1):
+        ref, name = _text(raw.get("ref")), " ".join(_text(raw.get("name")).split())
+        order = raw.get("order")
+        if not STAGE_REF.match(ref) or not name or any(s.ref == ref for s in found):
+            continue
+        found.append(HandoffStage(
+            ref=ref, name=name[:STAGE_NAME_LIMIT],
+            order=order if isinstance(order, int) and not isinstance(order, bool) else n,
+            starts_when=_text(raw.get("starts_when"))[:WHEN_LIMIT],
+            ends_when=_text(raw.get("ends_when"))[:WHEN_LIMIT],
+        ))  # fmt: skip
+    return sorted(found, key=lambda s: s.order)[:MAX_STAGES]
 
 
 def read_handoff(raw: Any) -> Result[HandoffPreview]:
@@ -97,6 +123,7 @@ def read_handoff(raw: Any) -> Result[HandoffPreview]:
                     r for r in (_text(c.get("ref")) for c in _dicts(cluster.get("cells"))) if r
                 ],
                 process_owner=_text(pilot.get("process_owner"))[:80],
+                stages=stages_of(pilot, entry),
             )
         )
     if not pilots:

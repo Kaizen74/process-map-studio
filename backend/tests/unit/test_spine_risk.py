@@ -95,3 +95,26 @@ def test_an_engagement_holds_at_most_seven_stages(client: TestClient) -> None:
     assert (
         eighth.json()["error"]["message"] == "An engagement holds at most 7 stages: merge stages."
     )
+
+
+def test_the_workbench_step_file_names_each_steps_stage(spine_draft: Draft) -> None:
+    """DECISIONS 131 (W1): on common steps, each row ends with its stage and the stage's place."""
+    import csv
+    import io
+
+    from app.actions import quality as quality_action
+    from app.db import session_scope
+    from app.services import exports
+
+    client, _eid, vid, codes = spine_draft
+    state = client.app.state  # type: ignore[attr-defined]
+    with session_scope(state.sessions) as session:
+        graph = quality_action.versions_action.build_graph(session, vid)
+        assert graph is not None
+        data = quality_action.export_input(state.config, session, vid, graph)
+    assert data is not None
+    rows = list(csv.DictReader(io.StringIO(exports.render_workbench_csv(data).lstrip("﻿"))))
+    spine = enumerate(fixture_engagement.SPINE, 1)
+    stage_of = {name: (stage, str(n)) for n, (stage, steps) in spine for name, _ in steps}
+    assert rows and all((r["Stage"], r["Stage order"]) == stage_of[r["Step"]] for r in rows)
+    assert {r["Step code"] for r in rows} <= set(codes.values())

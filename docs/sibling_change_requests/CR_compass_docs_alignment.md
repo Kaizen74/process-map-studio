@@ -16,10 +16,10 @@ The scan ran all four apps' code against the Compass's current samples at `main`
 
 ## D2: `docs/workflow_board.html`
 
-1. **Step "How work really runs, and who really decides"**, the Stages and common steps item: today Process Map Studio does not list the stages from the packet. Eric still adds them on Setup (reading them is planned on Process Map Studio's side). Until then, word it: "add the value stream's stages (3 to 7), using the same names as Compass → Hand-off → Stages".
+1. **Step "How work really runs, and who really decides"**, the Stages and common steps item: no change. Since 3 December (Process Map Studio DECISIONS 131), an engagement started from the hand-off lists the pilot's stages with their `ST-n`, as the board says.
 2. **Build status tab:**
    - Org Modeling: OM1 is built (2 December), so it moves to "Built";
-   - Process Map Studio's "Still to come" adds "reading the stages from the Compass packet".
+   - Process Map Studio: add to "Built" that it reads the stages from the packet, keeps each job title with one lane, takes a lane's Compass role from Org Modeling's anchor role, and ends the Workbench step file with Stage and Stage order (3 December).
 3. **Footer:** add "reviewed against the code on 3 December 2026".
 
 **Acceptance test:** the contract suite still passes. The board names no screen or behaviour that the app concerned doesn't have today, and names each change request as such.

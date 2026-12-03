@@ -23,6 +23,13 @@ export interface FamilyPreview {
   headcount: number;
   titles: string[];
   lane: { role_id: string; name: string; how: "family" | "name" } | null;
+  /** Job titles that already name another lane: they stay with it (DECISIONS 131). */
+  taken?: TakenTitle[];
+}
+
+export interface TakenTitle {
+  title: string;
+  lane: string;
 }
 
 export interface FamiliesPreview {
@@ -34,6 +41,23 @@ export interface FamiliesApplied {
   roles: Role[];
   added: number;
   linked: number;
+  taken?: TakenTitle[];
+  /** Lanes given their Compass role from the family's anchor role in Org Modeling. */
+  anchored?: number;
+}
+
+/** "“Shift Supervisor” stays with the Shift supervisor lane." */
+export function takenLine(taken: TakenTitle[]): string {
+  return taken.map((t) => `“${t.title}” stays with the ${t.lane} lane.`).join(" ");
+}
+
+/** What an import did, in one line. */
+export function importedLine(done: FamiliesApplied): string {
+  const anchored = done.anchored
+    ? ` ${done.anchored} ${done.anchored === 1 ? "lane takes its" : "lanes take their"} Compass role from Org Modeling.`
+    : "";
+  const taken = done.taken && done.taken.length > 0 ? ` ${takenLine(done.taken)}` : "";
+  return `Imported: ${done.added} ${done.added === 1 ? "lane" : "lanes"} added, ${done.linked} linked. Lanes from this list only is on.${anchored}${taken}`;
 }
 
 /** What importing a family will do, in words. */

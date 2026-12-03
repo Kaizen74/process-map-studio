@@ -27,6 +27,7 @@ class StageView(BaseModel):
     ends_when: str
     locked_at: str | None
     steps: list[SpineStepView]
+    compass_ref: str | None = None  # DECISIONS 131: ST-1 when it came from the Compass hand-off
 
 
 class SpineView(BaseModel):

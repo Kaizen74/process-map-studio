@@ -50,6 +50,16 @@ class SameProcess(BaseModel):
     has_published: bool
 
 
+class HandoffStage(BaseModel):
+    """A stage of the pilot's value stream as the packet gives it (CC1; DECISIONS 131)."""
+
+    ref: str
+    name: str
+    order: int
+    starts_when: str = ""
+    ends_when: str = ""
+
+
 class HandoffPilot(BaseModel):
     ref: str
     cluster_ref: str
@@ -63,6 +73,7 @@ class HandoffPilot(BaseModel):
     cell_refs: list[str]
     same_process: list[SameProcess] = []
     process_owner: str = ""  # DECISIONS 110: the packet's pilots[].process_owner, as received
+    stages: list[HandoffStage] = []  # DECISIONS 131: pilots[].stages (CC1), in order, at most 7
 
 
 class HandoffPrinciple(BaseModel):

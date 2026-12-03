@@ -111,6 +111,20 @@ async function addStep(stage: string, name: string) {
 }
 
 describe("Setup: stages and common steps", () => {
+  it("says which stages came from the Capability Compass, with their ST-n (DECISIONS 131)", async () => {
+    spineApi({
+      stages: [
+        { id: "s1", name: "Request and qualify", order: 1, starts_when: "", ends_when: "", locked_at: null, steps: [], compass_ref: "ST-1" },
+        { id: "s2", name: "Archive", order: 2, starts_when: "", ends_when: "", locked_at: null, steps: [], compass_ref: null },
+      ],
+    });
+    const { container } = renderApp(PATH);
+    const region = await screen.findByRole("region", { name: "Stages and common steps" });
+    expect(await within(region).findAllByText(/From the Capability Compass/)).toHaveLength(1);
+    expect(within(region).getByText("ST-1")).toBeInTheDocument();
+    expect(await seriousViolations(container)).toEqual([]);
+  });
+
   it("starts empty, adds a stage and explains what a lock needs", async () => {
     const { calls } = spineApi();
     const { container } = renderApp(PATH);

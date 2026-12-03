@@ -43,6 +43,17 @@ Not by reading documents alone. Each app's own code produced and read the real f
 | 8 | **The step file is not read yet.** The Workbench step file is written (13 columns) and nobody reads it (W1). The Stage and Stage order columns are not added yet. | Workbench (W1); Process Map Studio (the two columns) | Steps are typed into the Workbench by hand. |
 | 9 | **Anchor roles are not used.** Org Modeling now says which Compass anchor role (`RL-nnn`) each family matches; Process Map Studio ignores it, so the "Compass role" of a lane is still set by hand. | Process Map Studio (optional) | A missed chance to fill the link automatically. |
 
+## Done on 3 December (DECISIONS 131)
+
+Process Map Studio's items are built and tested:
+- **1:** a job title stays with the lane it already names, and Eric is told;
+- **2:** stages are read from the packet, with their `ST-n`, and copied to other units;
+- **7:** this app's test packets are the Compass's current samples;
+- **8:** the step file ends with Stage and Stage order;
+- **9:** a lane takes its Compass role from Org Modeling's anchor role when it is clear.
+
+The end-to-end mock run across the four apps is in `2026-12-03_mock_run.md`.
+
 ## Recommended order
 
 1. **Process Map Studio:** fix 1, then build 2 (read stages, keeping their `ST-n`), add the Stage and Stage order columns (8), refresh its test samples (7). Optionally use the anchor roles (9). One increment.

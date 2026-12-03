@@ -202,6 +202,13 @@ export function NewEngagementDialog({ open, onClose }: { open: boolean; onClose:
               help={
                 <>
                   Cluster <span className="mono">{pilot.cluster_ref}</span> {pilot.cluster_name}
+                  {pilot.stages && pilot.stages.length > 0 && (
+                    <>
+                      {" "}
+                      · {pilot.stages.length} stages from the Compass, added to Setup:{" "}
+                      {pilot.stages.map((s) => s.name).join(", ")}
+                    </>
+                  )}
                 </>
               }
             />

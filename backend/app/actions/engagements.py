@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.actions.settings import effective_settings
 from app.config import AppConfig
 from app.db import session_scope
-from app.domain.compass import CompassLink, HandoffPrinciple
+from app.domain.compass import CompassLink, HandoffPrinciple, HandoffStage
 from app.domain.models import (
     CONVENTION_CHOICES,
     EngagementCreate,
@@ -33,6 +33,7 @@ from app.domain.result import Err, ErrorKind, Ok, Result
 from app.repositories import audit
 from app.repositories import engagements as repo
 from app.repositories import redaction as redaction_repo
+from app.repositories import spine as spine_repo
 from app.repositories import testing as testing_repo
 from app.services import compass as compass_service
 from app.services import grounding
@@ -189,10 +190,11 @@ def _in_session[T](sessions: Sessions, work: Callable[[Session], Result[T]]) -> 
 
 def _from_handoff(
     data: EngagementCreate,
-) -> Result[tuple[CompassLink | None, list[HandoffPrinciple]]]:
-    """The link to keep and the principles to test, read again from the file (DECISIONS 95)."""
+) -> Result[tuple[CompassLink | None, list[HandoffPrinciple], list[HandoffStage]]]:
+    """The link to keep, the principles to test and the value stream's stages (DECISIONS 131),
+    read again from the file (DECISIONS 95)."""
     if data.compass is None:
-        return Ok((None, []))
+        return Ok((None, [], []))
     match compass_service.read_handoff(data.compass.handoff):
         case Err(kind=kind, message=message):
             return Err(kind, message, {"field": "compass"})
@@ -210,7 +212,7 @@ def _from_handoff(
         generated_at=preview.generated_at, country=preview.country,
         process_owner=pilot.process_owner, roles=preview.roles,
     )  # fmt: skip
-    return Ok((link, preview.principles))
+    return Ok((link, preview.principles, pilot.stages))
 
 
 def _lane_names(names: list[str] | None) -> Result[list[str]]:
@@ -238,7 +240,7 @@ def create_engagement(
     match _from_handoff(data):
         case Err() as err:
             return err
-        case Ok(value=(link, principles)):
+        case Ok(value=(link, principles, stages)):
             pass
     match _lane_names(data.role_names):
         case Err() as err:
@@ -268,11 +270,19 @@ def create_engagement(
         for principle in principles:
             testing_repo.add(session, view.id, ref=principle.ref, text=principle.text,
                              refuted_by=principle.refuted_by, origin="compass")  # fmt: skip
+        # The value stream's stages as the Compass set them (CC1, DECISIONS 131): listed on Setup
+        # with their ST-n, so Eric types none; he adds each stage's common steps and locks it.
+        for stage in stages:
+            spine_repo.add_stage(session, view.id, {
+                "name": stage.name, "starts_when": stage.starts_when,
+                "ends_when": stage.ends_when, "compass_ref": stage.ref,
+            })  # fmt: skip
         after: dict[str, Any] = dict(fields)
         if link is not None:
             after["compass"] = {"key": link.key, "pilot_ref": link.pilot_ref,
                                 "cluster_ref": link.cluster_ref}  # fmt: skip
             after["roles"], after["testing"] = len(lanes), len(principles)
+            after["stages"] = len(stages)
         elif lanes:
             after["roles"] = len(lanes)
         if reference_id is not None:

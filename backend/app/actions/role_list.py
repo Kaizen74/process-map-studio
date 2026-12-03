@@ -8,6 +8,7 @@ lane, which keeps it as the lane's other name and places the waiting steps of th
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -28,6 +29,7 @@ from app.domain.role_list import (
     PhraseChoice,
     PhraseView,
     RoleListView,
+    TakenTitle,
 )
 from app.repositories import audit
 from app.repositories import elements as map_repo
@@ -152,6 +154,31 @@ class Family:
     name: str
     headcount: int
     titles: tuple[str, ...]
+    anchor_refs: tuple[str, ...] = ()
+
+
+ANCHOR_REF = re.compile(r"^RL-\d{1,4}$")
+
+
+def _taken(
+    titles: list[str], roles: list[Any], own: str | None
+) -> tuple[list[str], list[TakenTitle]]:
+    """(the titles a lane may take, those that already name another lane). A title that is
+    another lane's name or other name stays with that lane, so one phrase never names two lanes
+    (cross-app scan, DECISIONS 130 and 131)."""
+    names = {
+        grounding.normalise_text(n): r.name
+        for r in roles if r.id != own for n in (r.name, *r.aliases)
+    }  # fmt: skip
+    kept: list[str] = []
+    taken: list[TakenTitle] = []
+    for t in titles:
+        other = names.get(grounding.normalise_text(t))
+        if other is None:
+            kept.append(t)
+        else:
+            taken.append(TakenTitle(title=t, lane=other))
+    return kept, taken
 
 
 def _families(file: dict[str, Any]) -> Result[tuple[str, list[Family]]]:
@@ -177,7 +204,12 @@ def _families(file: dict[str, Any]) -> Result[tuple[str, list[Family]]]:
         clean = tuple(dict.fromkeys(
             t for t in (" ".join(str(x).split()) for x in titles) if t and len(t) <= TITLE_LIMIT
         ))  # fmt: skip
-        found[ref] = Family(ref, name[:80], count if isinstance(count, int) else 0, clean)
+        anchors = item.get("anchor_refs")
+        refs = tuple(dict.fromkeys(
+            r for r in (str(x).strip() for x in (anchors if isinstance(anchors, list) else []))
+            if ANCHOR_REF.match(r)
+        ))  # fmt: skip
+        found[ref] = Family(ref, name[:80], count if isinstance(count, int) else 0, clean, refs)
     if not found:
         return _invalid("file", NO_FAMILIES)
     return Ok((str(file.get("country", "")), list(found.values())))
@@ -220,9 +252,10 @@ def preview_families(
                 families=[
                     FamilyPreview(
                         ref=f.ref, name=f.name, headcount=f.headcount,
-                        titles=[t for t in f.titles
-                                if not grounding.scan_redaction_terms(t, hidden)],
-                        lane=_lane_for(f, roles),
+                        titles=(shown := [t for t in f.titles
+                                          if not grounding.scan_redaction_terms(t, hidden)]),
+                        lane=(lane := _lane_for(f, roles)),
+                        taken=_taken(shown, roles, lane.role_id if lane else None)[1],
                     )
                     for f in families
                 ],
@@ -251,7 +284,11 @@ def import_families(
         if not engagements_repo.exists(session, engagement_id):
             return Err(ErrorKind.NOT_FOUND, ENGAGEMENT_MISSING)
         hidden = _hidden(session, engagement_id)
-        added = linked = 0
+        engagement = engagements_repo.get(session, engagement_id)
+        link = engagement.compass if engagement else None
+        offered = {r.ref for r in link.roles} if link else set()
+        added = linked = anchored = 0
+        taken: list[TakenTitle] = []
         for ref in chosen:
             family = by_ref[ref]
             if grounding.scan_redaction_terms(family.name, hidden):
@@ -259,33 +296,48 @@ def import_families(
             titles = [t for t in family.titles if not grounding.scan_redaction_terms(t, hidden)]
             roles = engagements_repo.list_roles(session, engagement_id)
             lane = _lane_for(family, roles)
+            titles, apart = _taken(titles, roles, lane.role_id if lane else None)
+            taken += apart
+            # The Compass anchor role Org Modeling matched the family's titles to, when there is
+            # exactly one and the hand-off offers it; a lane's own choice is kept.
+            anchor = family.anchor_refs[0] if len(family.anchor_refs) == 1 else None
+            anchor = anchor if anchor in offered else None
             if lane is None:
                 if engagements_repo.role_name_taken(session, engagement_id, family.name):
                     return _invalid(
                         "refs",
                         f"There is already a lane called {family.name} with another role family.",
                     )
-                engagements_repo.create_role(
+                made = engagements_repo.create_role(
                     session, engagement_id, family.name, titles, False, family_ref=ref
                 )
+                if anchor:
+                    engagements_repo.update_role(session, made.id, {"compass_role_ref": anchor})
+                    anchored += 1
                 added += 1
                 continue
             role = next(r for r in roles if r.id == lane.role_id)
             names = {grounding.normalise_text(n) for n in (role.name, *role.aliases)}
             extra = [t for t in titles if grounding.normalise_text(t) not in names]
-            engagements_repo.update_role(
-                session, role.id, {"family_ref": ref, "aliases": [*role.aliases, *extra]}
-            )
+            fields: dict[str, Any] = {"family_ref": ref, "aliases": [*role.aliases, *extra]}
+            if anchor and not role.compass_role_ref:
+                fields["compass_role_ref"] = anchor
+                anchored += 1
+            engagements_repo.update_role(session, role.id, fields)
             linked += 1
         repo.set_lanes_from_list(session, engagement_id, True)
         audit.record(session, actor=actor_name(config), action="Imported role families",
                      target_type="engagement", target_id=engagement_id,
                      engagement_id=engagement_id,
-                     after={"refs": chosen, "added": added, "linked": linked})  # fmt: skip
+                     after={"refs": chosen, "added": added, "linked": linked,
+                            "anchored": anchored,
+                            "taken": [t.model_dump() for t in taken]})  # fmt: skip
         return Ok(
             FamiliesApplied(
                 roles=engagements_repo.list_roles(session, engagement_id),
                 added=added,
                 linked=linked,
+                taken=sorted(taken, key=lambda t: (t.lane, t.title)),
+                anchored=anchored,
             )
         )

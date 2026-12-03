@@ -100,6 +100,35 @@ describe("Setup: role list", () => {
     expect(await within(card()).findByText("2 lanes are linked to a role family.")).toBeInTheDocument();
   });
 
+  it("keeps a job title with the lane it already names, and says so (DECISIONS 131)", async () => {
+    const taken = [{ title: "Shift Supervisor", lane: "Shift supervisor" }];
+    const api = fakeApi({
+      "GET /api/engagements/e1": () => ({ body: ENGAGEMENT }),
+      "GET /api/engagements/e1/readiness": () => ({ body: READINESS }),
+      "GET /api/engagements/e1/roles": () => ({ body: [role("r1", "Shift supervisor", 1), role("r2", "Ramp handling", 2)] }),
+      "GET /api/engagements/e1/role-list": () => ({ body: { lanes_from_list: false, families_linked: 0, phrases: [] } }),
+      "POST /api/engagements/e1/role-families/preview": () => ({
+        body: { ...PREVIEW, families: PREVIEW.families.map((f) => (f.ref === "RF-02" ? { ...f, taken } : f)) },
+      }),
+      "POST /api/engagements/e1/role-families": () => ({
+        body: { roles: [], added: 1, linked: 1, taken, anchored: 1 },
+      }),
+    });
+    renderApp(PATH);
+    await screen.findByRole("region", { name: "Role list" });
+    const file = new File([JSON.stringify({ format: "compass-return" })], "belmar_return.json", { type: "application/json" });
+    fireEvent.change(await screen.findByTestId("families-file-input"), { target: { files: [file] } });
+    const dialog = await screen.findByRole("dialog", { name: "Import role families" });
+    expect(within(dialog).getByText(/“Shift Supervisor” stays with the Shift supervisor lane./)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Import 2 families" }));
+    expect(
+      await screen.findByText(
+        "Imported: 1 lane added, 1 linked. Lanes from this list only is on. 1 lane takes its Compass role from Org Modeling. “Shift Supervisor” stays with the Shift supervisor lane.",
+      ),
+    ).toBeInTheDocument();
+    expect(api.calls.some((c) => c.key === "POST /api/engagements/e1/role-families")).toBe(true);
+  });
+
   it("refuses a file that isn't JSON in plain words", async () => {
     api();
     renderApp(PATH);

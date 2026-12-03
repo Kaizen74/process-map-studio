@@ -47,6 +47,7 @@ def stages(session: Session, engagement_id: str) -> list[StageView]:
             ends_when=s.ends_when,
             locked_at=s.locked_at,
             steps=[_step_view(x) for x in _steps(session, s.id)],
+            compass_ref=s.compass_ref,
         )
         for s in _stages(session, engagement_id)
     ]
@@ -71,7 +72,7 @@ def step(session: Session, step_id: str) -> tuple[str, str, SpineStepView] | Non
     return parent.engagement_id, row.stage_id, _step_view(row)
 
 
-def add_stage(session: Session, engagement_id: str, fields: dict[str, str]) -> str:
+def add_stage(session: Session, engagement_id: str, fields: dict[str, Any]) -> str:
     order = len(_stages(session, engagement_id)) + 1
     row = ValueStreamStage(engagement_id=engagement_id, sort_order=order, **fields)
     session.add(row)

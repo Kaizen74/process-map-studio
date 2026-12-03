@@ -44,12 +44,20 @@ class FamilyLane(BaseModel):
     how: Literal["family", "name"]
 
 
+class TakenTitle(BaseModel):
+    """A job title that already names another lane: it stays with that lane (DECISIONS 131)."""
+
+    title: str
+    lane: str
+
+
 class FamilyPreview(BaseModel):
     ref: str
     name: str
     headcount: int
     titles: list[str]
     lane: FamilyLane | None
+    taken: list[TakenTitle] = []
 
 
 class FamiliesPreview(BaseModel):
@@ -68,3 +76,5 @@ class FamiliesApplied(BaseModel):
     roles: list[RoleView]
     added: int
     linked: int
+    taken: list[TakenTitle] = []
+    anchored: int = 0  # lanes given their Compass role from the family's anchor role

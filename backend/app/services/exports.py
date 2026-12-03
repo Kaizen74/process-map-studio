@@ -698,6 +698,7 @@ def render_graph_json(data: ExportInput) -> str:
 WORKBENCH_HEAD = [
     "Engagement key", "Pilot", "Step code", "Step", "Kind", "Lane role", "Compass role",
     "Phase", "Work type", "Rule or judgment", "Work min", "Wait min", "System of record",
+    "Stage", "Stage order",  # DECISIONS 131 (W1): added at the end, so the others keep their place
 ]  # fmt: skip
 MECHANISM_WORDS = {"rule_based": "rule", "judgment": "judgment"}
 
@@ -728,12 +729,14 @@ def render_workbench_csv(data: ExportInput) -> str:
 
     for e in steps(graph):
         lane = roles.get(e.lane_role_id or "")
+        stage, order = data.stage_of.get(e.id, ("", 0))
         writer.writerow([
             graph.process.engagement_key or "", graph.process.pilot_ref or "", e.code or "",
             e.label, KINDS.get(e.kind, e.kind), lane.name if lane else "",
             (lane.compass_role_ref or "") if lane else "", phases.get(e.phase_id or "", ""),
             e.work_type or "", MECHANISM_WORDS.get(e.decision.mechanism, ""),
             minutes(e.time.work_min), minutes(e.time.wait_min), system(e),
+            stage, str(order) if order else "",
         ])  # fmt: skip
     return "\ufeff" + buffer.getvalue()
 

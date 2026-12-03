@@ -39,7 +39,7 @@ The file is CSV, UTF-8 with a byte-order mark, one row per step on a published m
 
 The two new columns are added at the end, so the existing columns keep their positions. Process Map Studio records the final column list in its `API_CONTRACT.md`.
 
-**Status on 2 December 2026:** the file is built with the first 13 columns (Exports → "AI Org Advisory Workbench step file"). Stage and Stage order are not added yet. So the import must also accept a file without them: then the stage is the **Phase** column (in a map built on common steps, each phase is a stage), and the stage order is the order in which each phase first appears in the file.
+**Status on 3 December 2026:** the file has all 15 columns (Exports → "AI Org Advisory Workbench step file"; Process Map Studio DECISIONS 131). Stage and Stage order are filled for steps drafted on common steps and empty otherwise. Files exported before 3 December have only the first 13, so the import must also accept a file without them: then the stage is the **Phase** column (in a map built on common steps, each phase is a stage), and the stage order is the order in which each phase first appears in the file.
 
 ## W1: import the step file (recommended)
 

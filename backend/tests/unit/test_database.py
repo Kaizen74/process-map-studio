@@ -712,3 +712,18 @@ def test_downgrade_of_0034_removes_only_the_stopped_draft_columns(migrated: Path
     assert before - columns() == {"done_units", "stopped_stage"}
     db.upgrade(migrated)
     assert columns() == before
+
+
+def test_downgrade_of_0035_removes_only_the_stage_compass_ref(migrated: Path) -> None:
+    def columns() -> set[str]:
+        engine = db.make_engine(migrated)
+        found = {c["name"] for c in inspect(engine).get_columns("value_stream_stages")}
+        engine.dispose()
+        return found
+
+    db.downgrade(migrated, "0035")
+    before = columns()
+    db.downgrade(migrated, "0034")
+    assert before - columns() == {"compass_ref"}
+    db.upgrade(migrated)
+    assert columns() == before

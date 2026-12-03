@@ -109,3 +109,11 @@ def test_the_workbench_step_file(fx: Fixture) -> None:
     assert rows[0]["System of record"] == "none: paper or memory"
     assert rows[2]["Rule or judgment"] == "judgment"
     assert PERSON["belmar"] not in text
+    # DECISIONS 131 (W1): Stage and Stage order end the row; empty on a map not drafted on
+    # common steps (its phases are not the value stream's stages).
+    assert text.splitlines()[0].split(",") == [
+        "Engagement key", "Pilot", "Step code", "Step", "Kind", "Lane role", "Compass role",
+        "Phase", "Work type", "Rule or judgment", "Work min", "Wait min", "System of record",
+        "Stage", "Stage order",
+    ]  # fmt: skip
+    assert {(r["Stage"], r["Stage order"]) for r in rows} == {("", "")}
