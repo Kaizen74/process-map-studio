@@ -387,7 +387,7 @@ def copy_spine(session: Session, from_id: str, to_id: str) -> int:
     copied = 0
     for stage in repo.stages(session, from_id):
         fields = {"name": stage.name, "starts_when": stage.starts_when,
-                  "ends_when": stage.ends_when}  # fmt: skip
+                  "ends_when": stage.ends_when, "compass_ref": stage.compass_ref}  # fmt: skip
         new_stage = repo.add_stage(session, to_id, fields)
         for step in stage.steps:
             new_step = repo.add_step(session, new_stage, {

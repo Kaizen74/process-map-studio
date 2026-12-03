@@ -1,5 +1,7 @@
 # Change request for the Capability Compass: stages of a value stream
 
+**Status, 3 December 2026: CC1 is built** (Compass 96f541e, 2 December), checked by the cross-app scan (DECISIONS 130). Process Map Studio reads them since 3 December (its DECISIONS 131): an engagement started from the hand-off lists the pilot's stages with their `ST-n`. CC2 is held back by the Compass (page 5 has no room).
+
 *From Process Map Studio, 1 December 2026 (its DECISIONS 116), updated 2 December 2026 (DECISIONS 129). Approved by Eric. Optional: Process Map Studio works without it. Paste into the Capability Compass build session.*
 
 ## Why

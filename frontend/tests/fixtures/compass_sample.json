@@ -29,7 +29,8 @@
           "CAP-03.Culture"
         ],
         "same_process": [],
-        "process_owner": ""
+        "process_owner": "",
+        "stages": []
       },
       {
         "ref": "VS-01",
@@ -56,7 +57,8 @@
           "CAP-04.Culture"
         ],
         "same_process": [],
-        "process_owner": ""
+        "process_owner": "",
+        "stages": []
       }
     ],
     "principles": [

@@ -22,6 +22,8 @@ export interface Stage {
   ends_when: string;
   locked_at: string | null;
   steps: SpineStep[];
+  /** ST-1 when the stage came from the Capability Compass hand-off (DECISIONS 131). */
+  compass_ref?: string | null;
 }
 
 export interface Spine {

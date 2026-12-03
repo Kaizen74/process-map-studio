@@ -1,5 +1,5 @@
 # Project State
-*Last updated: 2026-12-02 (spine-first plan approved, R0 viewer, R1a stages and common steps, R1b what to read, R1c Claude proposes the common steps, R1d role list per unit, R2 approved, R2a two models and caching, R2b drafts on common steps, R2c order, risk checks and limits, R2d review queue, R2e stopped drafts: DECISIONS 116-127) — update after EVERY increment*
+*Last updated: 2026-12-03 (spine-first plan approved, R0 viewer, R1a stages and common steps, R1b what to read, R1c Claude proposes the common steps, R1d role list per unit, R2 approved, R2a two models and caching, R2b drafts on common steps, R2c order, risk checks and limits, R2d review queue, R2e stopped drafts, cross-app scan and alignment: DECISIONS 116-131) — update after EVERY increment*
 
 ## What this project is
 Process Map Studio is a local app for Eric (non-technical owner) that turns SME interview transcripts and process documents into an evidence-traceable current-state swimlane map. Claude drafts the map from the documents, every AI claim is checked against the sources before it can appear, and Eric reviews and publishes. The full specification is PRD_ProcessMapStudio.md (v1.12 drafted 2026-10-12 at Eric's request: Reality views P13 and a coherence review; v1.11 adopted 2026-10-05). Every phase, P0a to P13, is built against it; see Current status and DECISIONS.md).
@@ -22,6 +22,8 @@ Process Map Studio is a local app for Eric (non-technical owner) that turns SME 
 - **Pilot ready** (DECISIONS 128): the R2 live check (`tests/live/test_live_spine.py`, fictional sample, Eric's key) and the pilot guide `docs/pilot/R2_pilot_guide.md`.
 - **Change requests refreshed** (DECISIONS 129) for Compass CC1/CC2, Org Modeling OM1/OM2 and Workbench W1/W2; Eric's workflow board updated (outside this repository).
 - **Not built here yet:** R3 units side by side (step × unit matrix, pairing by S-nn, leak points, working pages 3 and 5), R4 practice overlay, Stage and Stage order columns in the Workbench step file, reading stages from the Compass packet after CC1.
+- **Cross-app items built** (DECISIONS 131): one phrase, one lane; stages from the Compass (migration 0035); Stage columns in the Workbench step file; anchor roles; fresh test packets; a permanent cross-app handoff test; four-app mock run in `docs/alignment/2026-12-03_mock_run.md`.
+- **Cross-app scan done** (DECISIONS 130, `docs/alignment/2026-12-03_cross_app_scan.md`): builds green and handoffs line up; to fix here as one increment (proposed): the job title that can name two lanes (bug), read the packet's stages (CC1 is built), Stage and Stage order in the Workbench step file, refresh the sample packets in tests, optionally Org Modeling's anchor roles.
 - **Next: Eric runs the live check, then the pilot** on the agreed stage of his own SOP, and sends the results table; then record them in DECISIONS and act on any missed target.
 - Change requests for the other apps, all optional: `docs/sibling_change_requests/`.
 - Flagged to Eric: `org_structure_PAX.csv` is in two public sibling repositories.

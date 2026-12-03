@@ -212,6 +212,7 @@ Response `200`:
  "principles": [{"ref": "P1", "text": "Decisions are made at the station, by one named role.",
                  "refuted_by": "Event records showing a different role deciding in more than one case in five."}]}
 ```
+- **Stages (CC1; DECISIONS 131):** each pilot also carries `"stages": [{"ref": "ST-1", "name": "Request and qualify", "order": 1, "starts_when": "…", "ends_when": "…"}]` from the packet's `pilots[].stages`, else its `for_apps.process_map_studio.engagements[]` entry's copy; in `order`, only refs `ST-n` with a name, no repeated ref, at most 7, names cut to 80 and the two texts to 200 characters; `[]` when the packet has none. Creating an engagement from the hand-off (`POST /api/engagements` with `compass`) adds them as the engagement's stages, unlocked and with no steps, each keeping its ref as `compass_ref`; the audit row's `after` adds `"stages": n`.
 - Pilots are in the file's `pilots[]` order; each is matched to its `for_apps.process_map_studio.engagements[]` entry by process name (else by the pilot ref in the entry's name); a pilot without an entry is offered with its own name and KPI and no roles or prompts.
 - Every ID (`key`, `ref`, `cluster_ref`, `cell_refs`, principle `ref`) is returned exactly as written in the file. Unknown fields are ignored; any `format_version` `1.x` is accepted.
 - `ready: false` is a warning for the screen (with `verdict` and `open`), never a refusal.
@@ -295,7 +296,7 @@ An engagement maps one value stream in one unit. Its **stages** (L2) each hold a
 Response `200`:
 ```json
 {"stages": [{"id": "…", "name": "Accept & Secure", "order": 1, "starts_when": "Cargo arrives at the terminal",
-             "ends_when": "Accepted, ready for carriage", "locked_at": null,
+             "ends_when": "Accepted, ready for carriage", "locked_at": null, "compass_ref": null,
              "steps": [{"id": "…", "code": null, "name": "Book truck-dock slot", "kind": "activity",
                         "order": 1, "milestone": "", "local_to": ""}]}],
  "max_steps": 15, "codes_from": 1}
@@ -406,6 +407,7 @@ Body `{"role_id": "…"}` maps the phrase; `{"role_id": null, "dismiss": true}` 
 Body `{"file": {…}}`: an Org Modeling unit return file (`format: "compass-return"`, `format_version` 1.x, `source_app: "org-modeling"`). Only its `role_family` findings are read (ref, title, `metrics.headcount`, and `titles` when the file has them); nothing else in the file is stored.
 - **preview** returns `{"country": "Belmar", "families": [{"ref": "RF-02", "name": "Ramp handling", "headcount": 5, "titles": ["Ramp agent"], "lane": {"role_id": "…", "name": "Ramp team", "how": "family"|"name"} | null}]}` (`lane`: the lane it would update, by family code first, then by name). Applies nothing.
 - **apply** body `{"file": {…}, "refs": ["RF-01", "RF-02"]}`: for each chosen family, the lane already linked to it, or the lane with its name, gets the code and the job titles as other names; otherwise a new lane named after the family is added. Turns on `lanes_from_list`. Returns `{"roles": [ … as GET roles ], "added": 2, "linked": 1}`.
+- **One phrase, one lane (DECISIONS 131, cross-app scan):** a job title that is already another lane's name or other name stays with that lane: it is not added to the family's lane, and both the preview (each family's `"taken": [{"title": "Shift Supervisor", "lane": "Shift supervisor"}]`) and the result (`"taken"`, sorted by lane then title) list it. **Anchor roles (OM1):** when a family's `anchor_refs` name exactly one Compass role (`RL-n`) that the engagement's hand-off offers, the lane gets it as its `compass_role_ref`, unless it already has one; the result's `"anchored"` counts them. The audit row adds `anchored` and `taken`.
 - Errors: `422` with `field: file`: "That isn't an Org Modeling return file (compass-return 1.x from org-modeling)." · "The file has no role families."; `field: refs`: "Choose at least one role family." · "RF-09 isn't in the file."; a family named like a hidden name: "Name the work, not the person." Audit "Imported role families" with the refs.
 
 ## Claude proposes the common steps (PRD §3.21, R1c; DECISIONS 120)
@@ -1725,7 +1727,7 @@ Eric's record of who decides on paper, each step's system of record and how data
 ### Batch 2 of the four-app review (2026-11-26, DECISIONS 113)
 - **A lane's Capability Compass role**: the engagement's `compass` link gains `roles` (`[{"ref": "RL-014", "title", "cluster_ref"}]`, the hand-off's `roles[]` as received; absent before) and the hand-off preview gains the same `roles`. `PATCH /api/roles/{rid}` takes `compass_role_ref` (one of those refs, or `null` to unlink; anything else `422` "Choose one of the roles in the Capability Compass hand-off."); roles and the graph's `roles[]` gain `compass_role_ref`. In the compass-return file, a `step` finding whose lane is linked adds that ref to its `relates_to`.
 - **What checks a handoff**: `PUT /api/versions/{vid}/edges/{edge_id}/data-move` takes `{"data_move"?, "check"?}`; a field left out is left as it is. `check` is one line of up to 200 characters (spaces collapsed; "" clears; a name on the list of names to hide is refused: "Name the role, not the person."). Lines in the graph gain `data_check` ("" when not recorded); a refresh keeps it with how data moves. The panel shows what moves (`information_payload`, as drafted) and what checks it.
-- **The Workbench step file**: `GET /api/versions/{vid}/export/workbench` → `…-workbench-steps.csv` (published versions with a green card, as the other exports): a byte-order mark, then the columns Engagement key, Pilot, Step code, Step, Kind, Lane role, Compass role, Phase, Work type, Rule or judgment, Work min, Wait min, System of record; one row per step on the map, role names only. Audit "Exported workbench".
+- **The Workbench step file**: `GET /api/versions/{vid}/export/workbench` → `…-workbench-steps.csv` (published versions with a green card, as the other exports): a byte-order mark, then the columns Engagement key, Pilot, Step code, Step, Kind, Lane role, Compass role, Phase, Work type, Rule or judgment, Work min, Wait min, System of record, Stage, Stage order (the last two since 3 December 2026, DECISIONS 131: the common step's stage name and its position among the locked stages, filled for steps drafted on common steps and empty otherwise); one row per step on the map, role names only. Audit "Exported workbench".
 - **Review table view**: "Show the data fields" lists every step with the decider named in the documents, the system of record and how data moves at each handoff, saved as soon as one is chosen (the same three `PUT` routes); read only where the version can't change.
 
 ### POST /api/versions/{vid}/elements (phase P6)

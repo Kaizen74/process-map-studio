@@ -4,7 +4,7 @@ import { Button, Card, CheckboxField, Dialog, ErrorState, SelectField, Skeleton 
 import { useToast } from "../../components/shell";
 import { useImportFamilies, useMapRolePhrase, usePreviewFamilies, useRoleList, useSetLanesFromList } from "../../hooks/useRoleList";
 import { copyDetailsOf, messageOf } from "../../lib/errors";
-import { familyAction, type FamiliesPreview, type RolePhrase } from "../../lib/roleList";
+import { familyAction, importedLine, takenLine, type FamiliesPreview, type RolePhrase } from "../../lib/roleList";
 
 const NOT_JSON = "That file isn't a JSON file. Download the unit's return file from Org Modeling and choose it here.";
 
@@ -215,9 +215,7 @@ function ImportFamilies({ engagementId }: { engagementId: string }) {
                     {
                       onSuccess: (done) => {
                         close();
-                        toast(
-                          `Imported: ${done.added} ${done.added === 1 ? "lane" : "lanes"} added, ${done.linked} linked. Lanes from this list only is on.`,
-                        );
+                        toast(importedLine(done));
                       },
                     },
                   )
@@ -244,7 +242,14 @@ function ImportFamilies({ engagementId }: { engagementId: string }) {
                   return next;
                 })
               }
-              help={f.titles.length > 0 ? `Job titles: ${f.titles.join(", ")}` : undefined}
+              help={
+                [
+                  f.titles.length > 0 ? `Job titles: ${f.titles.join(", ")}` : "",
+                  f.taken && f.taken.length > 0 ? takenLine(f.taken) : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ") || undefined
+              }
             />
           ))}
         </fieldset>

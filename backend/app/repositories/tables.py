@@ -180,6 +180,8 @@ class ValueStreamStage(Row):
     starts_when: Mapped[str] = mapped_column(Text, default="")
     ends_when: Mapped[str] = mapped_column(Text, default="")
     locked_at: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # 0035 (DECISIONS 131): the Compass's stage reference (ST-1) when it came from the hand-off.
+    compass_ref: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
 
 class SpineStep(Row):

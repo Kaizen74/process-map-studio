@@ -81,6 +81,23 @@ describe("New engagement from a Capability Compass hand-off (DECISIONS 95)", () 
     expect(sent.in_scope_roles).toEqual(sent.role_names);
   });
 
+  it("names the stages the Compass set, which go to Setup (DECISIONS 131)", async () => {
+    const stages = [
+      { ref: "ST-1", name: "Request and qualify", order: 1, starts_when: "", ends_when: "" },
+      { ref: "ST-2", name: "Price and approve", order: 2, starts_when: "", ends_when: "" },
+    ];
+    home({
+      "POST /api/compass/preview": () => ({
+        body: { ...PREVIEW, pilots: PREVIEW.pilots.map((p) => ({ ...p, stages })) },
+      }),
+    });
+    const dialog = await openDialog();
+    choose(dialog, "{}");
+    expect(
+      await within(dialog).findByText(/2 stages from the Compass, added to Setup: Request and qualify, Price and approve/),
+    ).toBeInTheDocument();
+  });
+
   it("warns, without blocking, when the hand-off says it isn't ready", async () => {
     home({
       "POST /api/compass/preview": () => ({

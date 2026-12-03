@@ -140,6 +140,11 @@ function StageBlock({
         <h3 id={`stage-${stage.id}`} className="spine__name">
           {stage.order}. {stage.name}
         </h3>
+        {stage.compass_ref && (
+          <span className="spine__status">
+            From the Capability Compass · <span className="mono">{stage.compass_ref}</span>
+          </span>
+        )}
         <span className="spine__status">
           {locked
             ? `Locked on ${formatDate(stage.locked_at ?? "")}`

@@ -152,6 +152,16 @@ export interface HandoffPilot {
   cell_refs: string[];
   same_process?: SameProcess[];
   process_owner?: string;
+  /** The value stream's stages as the Compass set them (CC1; DECISIONS 131). */
+  stages?: HandoffStage[];
+}
+
+export interface HandoffStage {
+  ref: string;
+  name: string;
+  order: number;
+  starts_when: string;
+  ends_when: string;
 }
 
 /** POST /compass/preview: what a hand-off file would create; nothing is applied. */

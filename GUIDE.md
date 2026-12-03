@@ -284,6 +284,10 @@ A typical engagement, start to finish (each step has its own section above):
 9. After the SME session, **Reopen as new draft** on **Published**, make the changes and publish the next version.
 
 ## What changed recently
+- 2026-12-03: **The four apps work together more closely:**
+  - Start an engagement from a Capability Compass hand-off and its value stream's stages are already on Setup, marked "From the Capability Compass" with their code (ST-1 and so on). You only add each stage's common steps.
+  - Importing role families from Org Modeling never gives one job title to two lanes: a title that already names a lane stays with it, and the import tells you. Where Org Modeling matched a family to one Compass role, the lane takes it.
+  - The Workbench step file now ends with each step's stage and its position.
 - 2026-12-02: **Ready for the pilot.** A live check of the new common-steps instructions on the fictional sample, and a step-by-step pilot guide (docs/pilot/R2_pilot_guide.md) with a results table to send back.
 - 2026-12-02: **A draft that stops part-way keeps what it read** (R2e):
   - If drafting stops (for example at Building the map), the Draft screen says "Draft v0.1 stopped at Building the map" and what was kept.

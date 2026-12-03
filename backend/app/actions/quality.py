@@ -137,6 +137,12 @@ def export_input(
     if version is None:
         return None
     terms = redaction.name_replacements(session, version.engagement_id)
+    # DECISIONS 131: each common step's stage and the stage's position, for the step file.
+    spine_places = {
+        step.id: (redaction.hide(stage.name, terms), n)
+        for n, stage in enumerate(s2_fit.locked_stages(session, version.engagement_id), start=1)
+        for step in stage.steps
+    }  # fmt: skip
     sources = sources_repo.get_many(session, map_repo.version_source_ids(session, version_id))
     published_at, published_by = versions_repo.publication(session, version_id)
     open_questions = [
@@ -201,7 +207,14 @@ def export_input(
     exceptions = (
         exceptions_action.report_for(session, version_id, "done", every) if view_graphs else None
     )
+    stage_of = {
+        e.id: placed
+        for e in graph.elements
+        if (placed := spine_places.get(e.stable_key.removeprefix(s2_fit.KEY_PREFIX)))
+        and e.stable_key.startswith(s2_fit.KEY_PREFIX)
+    }  # fmt: skip
     return ExportInput(
+        stage_of=stage_of,
         exceptions=exceptions,
         stories=stories,
         capabilities=capabilities,
