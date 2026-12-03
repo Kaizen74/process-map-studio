@@ -50,3 +50,8 @@ Let Eric attach a Process Map Studio `decision_right` finding (`S-nn`, with `on_
 
 - No new file format.
 - No change to role families, metrics, the Compass hand-off or the existing return-file fields.
+
+## Also (optional, 3 December 2026)
+
+Refresh `backend/tests/fixtures/countries/arden_compass_handoff.json` and `belmar_compass_handoff.json` from the Capability Compass's `docs/samples/countries/`. The current samples carry `pilots[].stages` (CC1). Org Modeling already reads them correctly (checked by the cross-app run on 3 December); the refresh keeps that covered by its own tests. **Acceptance test:** the backend tests still pass.
+
