@@ -1,5 +1,7 @@
 # Change request for Org Modeling: job titles on role-family findings
 
+**Status, 3 December 2026: OM1 is built** (Org Modeling 8862987, 2 December), checked by the cross-app scan (DECISIONS 130). OM2 is still open.
+
 *From Process Map Studio, 1 December 2026 (its DECISIONS 116), updated 2 December 2026 (DECISIONS 129). Approved by Eric. Optional: Process Map Studio works without it. Paste into the Org Modeling build session.*
 
 **Already built on the Process Map Studio side (R1d, its DECISIONS 121).** Setup → Role list → "Import role families from Org Modeling…" reads a unit's return file and makes each family a lane. It reads only: `format` = `compass-return`, `format_version` 1.x, `source_app` = `org-modeling`, the file's `country`, and each `role_family` finding's `ref` (`RF-nn`), `title` (the family name) and `metrics.headcount`. It also reads a `titles` list on each finding if present, and adds those titles to the lane's other names, so "OA (Acceptance)" in a document lands in the right lane. Today no `titles` arrive, so lanes match by family name only.

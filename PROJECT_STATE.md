@@ -22,6 +22,7 @@ Process Map Studio is a local app for Eric (non-technical owner) that turns SME 
 - **Pilot ready** (DECISIONS 128): the R2 live check (`tests/live/test_live_spine.py`, fictional sample, Eric's key) and the pilot guide `docs/pilot/R2_pilot_guide.md`.
 - **Change requests refreshed** (DECISIONS 129) for Compass CC1/CC2, Org Modeling OM1/OM2 and Workbench W1/W2; Eric's workflow board updated (outside this repository).
 - **Not built here yet:** R3 units side by side (step × unit matrix, pairing by S-nn, leak points, working pages 3 and 5), R4 practice overlay, Stage and Stage order columns in the Workbench step file, reading stages from the Compass packet after CC1.
+- **Cross-app scan done** (DECISIONS 130, `docs/alignment/2026-12-03_cross_app_scan.md`): builds green and handoffs line up; to fix here as one increment (proposed): the job title that can name two lanes (bug), read the packet's stages (CC1 is built), Stage and Stage order in the Workbench step file, refresh the sample packets in tests, optionally Org Modeling's anchor roles.
 - **Next: Eric runs the live check, then the pilot** on the agreed stage of his own SOP, and sends the results table; then record them in DECISIONS and act on any missed target.
 - Change requests for the other apps, all optional: `docs/sibling_change_requests/`.
 - Flagged to Eric: `org_structure_PAX.csv` is in two public sibling repositories.
