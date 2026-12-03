@@ -1,6 +1,6 @@
 # Change request for the AI Org Advisory Workbench: import Process Map Studio's steps
 
-*From Process Map Studio, 1 December 2026 (its DECISIONS 116). Approved by Eric. Optional: without it, steps stay typed by hand as today. Paste into the Workbench build session.*
+*From Process Map Studio, 1 December 2026 (its DECISIONS 116), updated 2 December 2026 (DECISIONS 129). Approved by Eric. Optional: without it, steps stay typed by hand as today. Paste into the Workbench build session.*
 
 ## Why
 
@@ -39,6 +39,8 @@ The file is CSV, UTF-8 with a byte-order mark, one row per step on a published m
 
 The two new columns are added at the end, so the existing columns keep their positions. Process Map Studio records the final column list in its `API_CONTRACT.md`.
 
+**Status on 2 December 2026:** the file is built with the first 13 columns (Exports → "AI Org Advisory Workbench step file"). Stage and Stage order are not added yet. So the import must also accept a file without them: then the stage is the **Phase** column (in a map built on common steps, each phase is a stage), and the stage order is the order in which each phase first appears in the file.
+
 ## W1: import the step file (recommended)
 
 1. **Where.** On a workflow, "Import steps from Process Map Studio" takes the file.
@@ -52,6 +54,7 @@ The two new columns are added at the end, so the existing columns keep their pos
 - A second import changes nothing.
 - Renaming a step in the file renames it in the Workbench and keeps its tasks.
 - A malformed code is reported.
+- A file without the Stage and Stage order columns imports, with stages taken from Phase in order of first appearance.
 - The PAX baseline is unchanged.
 
 ## W2: flag judgment steps placed in an automation zone (recommended)

@@ -1,6 +1,8 @@
 # Change request for Org Modeling: job titles on role-family findings
 
-*From Process Map Studio, 1 December 2026 (its DECISIONS 116). Approved by Eric. Optional: Process Map Studio works without it. Paste into the Org Modeling build session.*
+*From Process Map Studio, 1 December 2026 (its DECISIONS 116), updated 2 December 2026 (DECISIONS 129). Approved by Eric. Optional: Process Map Studio works without it. Paste into the Org Modeling build session.*
+
+**Already built on the Process Map Studio side (R1d, its DECISIONS 121).** Setup → Role list → "Import role families from Org Modeling…" reads a unit's return file and makes each family a lane. It reads only: `format` = `compass-return`, `format_version` 1.x, `source_app` = `org-modeling`, the file's `country`, and each `role_family` finding's `ref` (`RF-nn`), `title` (the family name) and `metrics.headcount`. It also reads a `titles` list on each finding if present, and adds those titles to the lane's other names, so "OA (Acceptance)" in a document lands in the right lane. Today no `titles` arrive, so lanes match by family name only.
 
 ## Why
 
@@ -25,7 +27,7 @@ The Capability Compass keeps only the fields it knows from a return file, so an 
 
 ## OM1: job titles on each `role_family` finding (recommended)
 
-1. In each **unit** return file (`GET /compass/return?link=<unit>`), each `role_family` finding gains `titles`: the job titles in that family held in that unit, sorted, each at most 120 characters. **Job titles only, never names.** An empty family is left out, as today.
+1. In each **unit** return file (`GET /compass/return?link=<unit>`), each `role_family` finding gains `titles`: the job titles in that family held in that unit, sorted, each at most 80 characters (Process Map Studio drops a longer title). **Job titles only, never names.** An empty family is left out, as today.
 2. Optional: `anchor_refs`, the Compass `RL-nnn` refs the family's titles were matched to (from the role matching on the Compass roles screen).
 3. The whole-organisation file may carry the same fields, with all titles.
 4. The readable `.txt` version may list the titles under each family.
